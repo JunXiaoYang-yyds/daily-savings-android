@@ -8,7 +8,7 @@
   var WEEK = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
   var DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
   var STRIP_DAYS = 14;
-  var PAGE_VERSION = 13; // 与仓库 update.json 的 wwwVersion 保持一致
+  var PAGE_VERSION = 14; // 与仓库 update.json 的 wwwVersion 保持一致
   var chartView = 'day';
   var filterYear = '';
   var filterMonth = '';
@@ -40,8 +40,11 @@
     comic: { name: '漫画波普', meta: '#ffe45c', pattern: '爆炸星' },
     bubble: { name: '泡泡海洋', meta: '#3fc8f2', pattern: '泡泡' }
   };
-  // 卡通主题沿用相近的桌面图标（卡通图案仅用于 App 内标志与 favicon）
-  var NATIVE_ICONS = { forest: 'forest', amber: 'amber', ocean: 'ocean', night: 'night' };
+  // 七套主题均可切换 Android 桌面图标（对应 APK 里的 Launcher* activity-alias）
+  var NATIVE_ICONS = {
+    forest: 'forest', amber: 'amber', ocean: 'ocean', night: 'night',
+    candy: 'candy', comic: 'comic', bubble: 'bubble'
+  };
   // 与 Android 桌面图标（mipmap ic_launcher_{theme}）保持一致的配色
   var THEME_ICONS = {
     forest: { bg: '#1b6e54', coin: '#f4c76f', ring: '#e2ab45', ink: '#7a520c' },
@@ -52,7 +55,7 @@
     comic: { bg: '#ffe066', coin: '#151515', ring: '#151515', ink: '#151515' },
     bubble: { bg: '#3fc8f2', coin: '#fff6cf', ring: '#fff6cf', ink: '#0a78ac' }
   };
-  // 四套主题图标图案（与 Android 桌面图标 ic_launcher_{theme} 一一对应）
+  // 七套主题图标图案（与 Android 桌面图标 ic_launcher_{theme} 一一对应）
   var ICON_PATTERNS = {
     forest: function (c) {
       return '<circle cx="32" cy="32" r="18.5" fill="none" stroke="' + c + '" stroke-width="3.8"/>'
