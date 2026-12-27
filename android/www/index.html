@@ -95,6 +95,10 @@
     background:linear-gradient(180deg,#ffe6ae 0%,#e2ab45 52%,#c5881f 100%);
     box-shadow:0 4px 14px -5px rgba(226,171,69,.9),inset 0 1px 0 rgba(255,255,255,.55);
   }
+  .heat-track i.on.is-out{
+    background:linear-gradient(180deg,#f3a48f 0%,#d96a52 55%,#b9452f 100%);
+    box-shadow:0 4px 14px -5px rgba(217,106,82,.9),inset 0 1px 0 rgba(255,255,255,.4);
+  }
   .heat-track i.today{ outline:1.5px solid rgba(246,238,221,.5); outline-offset:2px; }
   .heat-track i.today.on{ outline-color:#ffdf9c; }
   .heat-track i.today::after{
@@ -115,6 +119,7 @@
   .seg-btn.active{ background:var(--green); color:#f6eedd; box-shadow:0 4px 10px -6px rgba(14,74,56,.9); }
   .chart-summary{ margin:12px 0 12px; font-size:12.5px; line-height:1.6; color:var(--muted); letter-spacing:.02em; }
   .chart-summary b{ color:var(--green); font-weight:700; }
+  .chart-summary b.out{ color:#c7513a; }
   .chart-scroll{ overflow-x:auto; -webkit-overflow-scrolling:touch; padding-bottom:5px; }
   .chart-scroll::-webkit-scrollbar{ height:5px; }
   .chart-scroll::-webkit-scrollbar-thumb{ background:#d7ceba; border-radius:99px; }
@@ -132,16 +137,22 @@
   .bar-item:hover{ background:rgba(23,105,78,.06); }
   .bar-plot{ width:100%; height:128px; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; }
   .bar-val{ font-size:10px; font-weight:600; color:#8a806c; margin-bottom:4px; white-space:nowrap; }
+  .bar-pair{ display:flex; align-items:flex-end; justify-content:center; gap:3px; height:100%; width:100%; }
   .bar-col{
-    width:30px; max-width:80%; min-height:3px; border-radius:6px 6px 2px 2px;
-    background:linear-gradient(180deg,#2a8a68,#135942);
+    width:12px; min-height:3px; border-radius:5px 5px 2px 2px;
+    background:linear-gradient(180deg,#f4c76f,#d3932c);
     transition:height .35s cubic-bezier(.22,1,.36,1),background .2s;
   }
-  .bar-item.month .bar-col,.bar-item.year .bar-col{ width:34px; }
+  .bar-item.month .bar-col,.bar-item.year .bar-col{ width:15px; }
+  .bar-col.out{ background:linear-gradient(180deg,#e88b74,#c7513a); }
   .bar-item.zero .bar-col{ background:#ece5d6; }
   .bar-item.zero .bar-val{ visibility:hidden; }
-  .bar-item.on .bar-col{ background:linear-gradient(180deg,#f4c76f,#d3932c); }
-  .bar-item.sel .bar-col{ outline:2px solid var(--green); outline-offset:2px; }
+  .bar-item.sel .bar-col{ outline:2px solid var(--green); outline-offset:1px; }
+  .chart-legend{ display:flex; gap:16px; margin:0 0 8px; font-size:11px; color:var(--muted); }
+  .chart-legend span{ display:inline-flex; align-items:center; gap:6px; }
+  .chart-legend i{ width:9px; height:9px; border-radius:3px; display:inline-block; }
+  .chart-legend .lg-in{ background:linear-gradient(180deg,#f4c76f,#d3932c); }
+  .chart-legend .lg-out{ background:linear-gradient(180deg,#e88b74,#c7513a); }
   .bar-label{ height:22px; margin-top:7px; font-size:10.5px; color:var(--muted); white-space:nowrap; }
   .bar-item.sel .bar-label{ color:var(--green); font-weight:700; }
   .chart-tip{ margin:9px 0 0; font-size:11px; line-height:1.6; color:#a39a86; }
@@ -212,6 +223,17 @@
   .btn-primary:hover{ transform:translateY(-1px); }
   .btn-primary:active{ transform:translateY(0); }
   .btn-primary:disabled{ opacity:.6; cursor:default; transform:none; box-shadow:none; }
+  .btn-primary.is-out{
+    background:linear-gradient(180deg,#d9765e,#b23f2b);
+    box-shadow:0 16px 28px -18px rgba(178,63,43,.95),inset 0 1px 0 rgba(255,255,255,.16);
+  }
+  .type-tabs{ display:inline-flex; gap:3px; padding:3px; background:#f3ede0; border:1px solid var(--line); border-radius:999px; margin:2px 0 16px; }
+  .type-btn{
+    border:0; background:transparent; font-family:inherit; font-size:13px; font-weight:700; letter-spacing:.06em;
+    color:#6b786e; padding:7px 22px; border-radius:999px; cursor:pointer; transition:background .2s,color .2s;
+  }
+  .type-btn.active{ background:var(--green); color:#f6eedd; box-shadow:0 4px 10px -6px rgba(14,74,56,.9); }
+  .type-btn.active[data-type="out"]{ background:#c7513a; box-shadow:0 4px 10px -6px rgba(199,81,58,.9); }
   .form-tip{ margin:12px 0 0; font-size:12px; line-height:1.6; color:#9a927f; }
 
   /* ---------- history ---------- */
@@ -226,7 +248,9 @@
   .entry-main{ flex:1; min-width:0; }
   .entry-amt-row{ display:flex; align-items:center; gap:8px; }
   .entry-amt{ font-family:Georgia,"Times New Roman","Songti SC",serif; font-size:17px; font-weight:700; color:var(--green); letter-spacing:.01em; }
+  .entry-amt.out{ color:#c7513a; }
   .entry-tag{ font-size:11px; font-weight:600; color:#8a6416; background:#fbeccb; border:1px solid #f0d79a; border-radius:999px; padding:1px 8px; letter-spacing:.04em; white-space:nowrap; }
+  .entry-tag.out{ color:#b23f2b; background:#fdece7; border-color:#f3cbc0; }
   .entry-note{ margin-top:3px; font-size:12.5px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .entry-del{
     flex:0 0 auto; width:30px; height:30px; border-radius:50%; border:1px solid transparent; background:transparent;
@@ -351,9 +375,10 @@
 
   <section class="hero" aria-label="存钱总览">
     <div class="hero-main">
-      <p class="hero-label">累计存入</p>
+      <p class="hero-label">存钱罐余额</p>
       <p class="hero-total"><span class="cny">¥</span><span id="heroTotal">0.00</span></p>
       <p class="hero-sub"><span id="heroStreak">已存 0 天</span></p>
+      <p class="hero-sub" id="heroFlow" hidden></p>
     </div>
     <div class="hero-side">
       <span class="today-chip" id="todayChip">今天还没存</span>
@@ -385,7 +410,7 @@
       <p class="kpi-value"><span id="kpiBest">0</span><span class="unit">天</span></p>
     </div>
     <div class="kpi">
-      <p class="kpi-label">本月已存</p>
+      <p class="kpi-label">本月净存</p>
       <p class="kpi-value"><span class="cur">¥</span><span id="kpiMonth">0.00</span></p>
     </div>
   </section>
@@ -400,6 +425,10 @@
       </div>
     </div>
     <p class="chart-summary" id="chartSummary">存下第一笔后，这里会出现柱状图</p>
+    <div class="chart-legend" id="chartLegend" hidden>
+      <span><i class="lg-in"></i>存入</span>
+      <span><i class="lg-out"></i>取出</span>
+    </div>
     <div id="chartBody"></div>
   </section>
 
@@ -410,6 +439,10 @@
         <p class="card-desc" id="formHint">今天存下多少？</p>
       </div>
       <form id="depositForm" autocomplete="off" novalidate>
+        <div class="type-tabs" id="typeTabs" role="group" aria-label="记录类型">
+          <button type="button" class="type-btn active" data-type="in" aria-pressed="true">存入</button>
+          <button type="button" class="type-btn" data-type="out" aria-pressed="false">取出</button>
+        </div>
         <label class="field-label" for="amountInput">金额</label>
         <div class="amount-field">
           <span class="amount-symbol" aria-hidden="true">¥</span>
@@ -425,7 +458,7 @@
         <label class="field-label" for="noteInput">备注（选填）</label>
         <input id="noteInput" name="note" type="text" maxlength="60" class="text-input" placeholder="这笔钱是从哪儿省下来的？">
         <button id="submitBtn" type="submit" class="btn-primary">存入今天</button>
-        <p class="form-tip">每天只记一笔；同一天再保存会自动更新当天金额，不会重复累加。</p>
+        <p class="form-tip">同一天的存入与取出各记一笔；同类型再保存会覆盖当天金额，不会重复累加。</p>
       </form>
     </section>
 
