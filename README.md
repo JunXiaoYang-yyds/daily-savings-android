@@ -43,7 +43,7 @@ tools/build_apk.sh                    手工打包脚本：aapt2 → javac → d
 bash tools/build_apk.sh
 ```
 
-脚本会解码图标与密钥、编译资源与 Java、生成 dex、对齐并签名，产物输出到 `dist/每日存钱罐-1.0.0.apk`。
+脚本会解码图标与密钥、编译资源与 Java、生成 dex、对齐并签名，产物输出到 `dist/每日存钱罐-1.0.0.apk`（仓库内放了一份改名为 `dist/daily-savings-1.0.0.apk` 的副本）。
 
 > 签名密钥与口令在 `signing/` 与脚本里，仅用于个人自用分发；不要拿去上架应用商店。
 
