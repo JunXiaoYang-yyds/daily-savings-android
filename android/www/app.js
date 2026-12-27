@@ -6,7 +6,11 @@
   var WEEK = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
   var DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
   var STRIP_DAYS = 14;
-  var PAGE_VERSION = 4; // 与仓库 update.json 的 wwwVersion 保持一致
+  var PAGE_VERSION = 5; // 与仓库 update.json 的 wwwVersion 保持一致
+  var chartView = 'day';
+  var filterYear = '';
+  var filterMonth = '';
+  var filterDay = '';
 
   var state = {
     rows: [],
@@ -303,6 +307,227 @@
     toast((d.getMonth() + 1) + '月' + d.getDate() + '日 · ' + (value ? '¥' + value : '还没存'));
   }
 
+  /* ------------------------------ 日/月/年柱状图 ------------------------------ */
+
+  function aggregate(rows, mode) {
+    var map = {};
+    for (var i = 0; i < rows.length; i++) {
+      var key = mode === 'day' ? rows[i].day
+        : (mode === 'month' ? rows[i].day.substring(0, 7) : rows[i].day.substring(0, 4));
+      map[key] = (map[key] || 0) + centsOf(rows[i].amount);
+    }
+    return map;
+  }
+
+  function nextMonth(ym) {
+    var y = Number(ym.substring(0, 4));
+    var m = Number(ym.substring(5, 7)) + 1;
+    if (m > 12) { m = 1; y += 1; }
+    return y + '-' + pad2(m);
+  }
+
+  function chartSeries(map, mode, today) {
+    var keys = [];
+    var k, first, cur, end, y0, y1, y;
+    for (k in map) {
+      if (!Object.prototype.hasOwnProperty.call(map, k)) { continue; }
+      if (mode === 'month') {
+        if (!first || k < first) { first = k; }
+      } else if (mode === 'year') {
+        y = Number(k);
+        if (!y0 || y < y0) { y0 = y; }
+        if (!y1 || y > y1) { y1 = y; }
+      } else {
+        keys.push(k);
+      }
+    }
+    if (mode === 'day') { keys.sort(); return keys; }
+    if (mode === 'month' && first) {
+      end = today.substring(0, 7);
+      if (end < first) { end = first; }
+      cur = first;
+      while (cur <= end) { keys.push(cur); cur = nextMonth(cur); }
+    } else if (mode === 'year' && y0) {
+      end = Number(today.substring(0, 4));
+      if (end > y1) { y1 = end; }
+      for (y = y0; y <= y1; y++) { keys.push(String(y)); }
+    }
+    return keys;
+  }
+
+  function shortAmount(cents) {
+    var v = cents / 100;
+    if (Math.abs(v - Math.round(v)) < 0.005) { return String(Math.round(v)); }
+    return v.toFixed(2).replace(/0$/, '');
+  }
+
+  function barLabel(key, mode) {
+    if (mode === 'day') { return Number(key.substring(5, 7)) + '/' + Number(key.substring(8, 10)); }
+    if (mode === 'month') { return key.substring(2, 4) + '/' + key.substring(5, 7); }
+    return key;
+  }
+
+  function isBarSelected(key) {
+    if (chartView === 'day') { return key === filterDay; }
+    if (chartView === 'month') { return key === filterYear + '-' + filterMonth && !!(filterYear && filterMonth); }
+    return key === filterYear && !!filterYear;
+  }
+
+  function renderChart() {
+    var body = $('chartBody');
+    var summary = $('chartSummary');
+    var map = aggregate(state.rows, chartView);
+    var keys = chartSeries(map, chartView, state.today);
+    var total = 0, max = 0, hit = 0;
+    var i, k, c;
+    for (i = 0; i < keys.length; i++) {
+      c = map[keys[i]] || 0;
+      total += c;
+      if (c > max) { max = c; }
+      if (c > 0) { hit++; }
+    }
+    clearNode(body);
+    clearNode(summary);
+    if (!keys.length) {
+      summary.textContent = '存下第一笔后，这里会出现按天 / 按月 / 按年的柱状图';
+      body.appendChild(el('div', 'chart-empty', '暂无数据'));
+      return;
+    }
+    var unit = chartView === 'day' ? '天' : (chartView === 'month' ? '个月' : '年');
+    summary.appendChild(document.createTextNode('有记录 ' + hit + ' ' + unit + ' · 合计 '));
+    summary.appendChild(el('b', '', '¥' + money(total / 100)));
+    if (chartView === 'month' && hit > 0) {
+      summary.appendChild(document.createTextNode(' · 月均 ¥' + money(Math.round(total / hit) / 100)));
+    }
+    var scroll = el('div', 'chart-scroll');
+    var bars = el('div', 'chart-bars');
+    bars.id = 'chartBars';
+    for (i = 0; i < keys.length; i++) {
+      k = keys[i];
+      c = map[k] || 0;
+      var cls = 'bar-item ' + chartView + (c > 0 ? '' : ' zero') + (isBarSelected(k) ? ' sel' : '');
+      var item = el('div', cls);
+      item.setAttribute('data-key', k);
+      item.setAttribute('data-amount', money(c / 100));
+      item.title = k + ' · ¥' + money(c / 100);
+      var plot = el('div', 'bar-plot');
+      var col = el('span', 'bar-col');
+      col.style.height = (c > 0 && max > 0 ? Math.max(6, Math.round(8 + (c / max) * 104)) : 3) + 'px';
+      plot.appendChild(el('span', 'bar-val', shortAmount(c)));
+      plot.appendChild(col);
+      item.appendChild(plot);
+      item.appendChild(el('span', 'bar-label', barLabel(k, chartView)));
+      bars.appendChild(item);
+    }
+    scroll.appendChild(bars);
+    body.appendChild(scroll);
+    var scrollable = scroll.scrollWidth > scroll.clientWidth + 2;
+    body.appendChild(el('p', 'chart-tip', (scrollable ? '左右滑动查看更早的记录 · ' : '') + '点柱子可筛选对应' + unit + '的明细'));
+  }
+
+  function onChartBarTap(e) {
+    var t = e.target || e.srcElement;
+    while (t && t !== $('chartBody') && String(t.className).indexOf('bar-item') < 0) { t = t.parentNode; }
+    if (!t || !t.getAttribute) { return; }
+    var key = t.getAttribute('data-key');
+    var amt = t.getAttribute('data-amount');
+    if (!key) { return; }
+    if (chartView === 'day') {
+      filterYear = key.substring(0, 4);
+      filterMonth = key.substring(5, 7);
+      filterDay = key;
+    } else if (chartView === 'month') {
+      filterYear = key.substring(0, 4);
+      filterMonth = key.substring(5, 7);
+      filterDay = '';
+    } else {
+      filterYear = key;
+      filterMonth = '';
+      filterDay = '';
+    }
+    renderChart();
+    renderHistory();
+    var label = chartView === 'day'
+      ? (Number(key.substring(5, 7)) + '月' + Number(key.substring(8, 10)) + '日')
+      : (chartView === 'month' ? (filterYear + '年' + Number(filterMonth) + '月') : (key + '年'));
+    toast(label + ' · ¥' + amt);
+    try { $('historyCard').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+    catch (err) { try { $('historyCard').scrollIntoView(true); } catch (err2) { /* 忽略 */ } }
+  }
+
+  function renderFilterBar() {
+    var bar = $('filterBar');
+    var selY = $('filterYear');
+    var selM = $('filterMonth');
+    if (!state.rows.length) { bar.hidden = true; return; }
+    bar.hidden = false;
+    var years = {};
+    for (var i = 0; i < state.rows.length; i++) { years[state.rows[i].day.substring(0, 4)] = true; }
+    var yKeys = Object.keys(years).sort().reverse();
+    clearNode(selY);
+    var all = el('option', '', '全部年份');
+    all.value = '';
+    selY.appendChild(all);
+    for (i = 0; i < yKeys.length; i++) {
+      var oy = el('option', '', yKeys[i] + '年');
+      oy.value = yKeys[i];
+      selY.appendChild(oy);
+    }
+    selY.value = filterYear;
+    if (selY.selectedIndex < 0) { selY.value = ''; }
+    if (!selM.options.length) {
+      var allM = el('option', '', '全部月份');
+      allM.value = '';
+      selM.appendChild(allM);
+      for (var m = 1; m <= 12; m++) {
+        var om = el('option', '', m + '月');
+        om.value = pad2(m);
+        selM.appendChild(om);
+      }
+    }
+    selM.value = filterMonth;
+    var clear = $('filterClear');
+    clear.hidden = !(filterYear || filterMonth || filterDay);
+    clear.textContent = filterDay ? (filterDay + ' ×') : '清除筛选';
+  }
+
+  function setupChartAndFilter() {
+    var tabs = $('chartTabs').querySelectorAll('.seg-btn');
+    for (var i = 0; i < tabs.length; i++) {
+      (function (btn) {
+        btn.addEventListener('click', function () {
+          chartView = btn.getAttribute('data-view');
+          for (var j = 0; j < tabs.length; j++) {
+            var on = tabs[j] === btn;
+            tabs[j].className = on ? 'seg-btn active' : 'seg-btn';
+            tabs[j].setAttribute('aria-selected', on ? 'true' : 'false');
+          }
+          renderChart();
+        });
+      })(tabs[i]);
+    }
+    $('chartBody').addEventListener('click', onChartBarTap);
+    $('filterYear').addEventListener('change', function () {
+      filterYear = this.value;
+      filterDay = '';
+      renderChart();
+      renderHistory();
+    });
+    $('filterMonth').addEventListener('change', function () {
+      filterMonth = this.value;
+      filterDay = '';
+      renderChart();
+      renderHistory();
+    });
+    $('filterClear').addEventListener('click', function () {
+      filterYear = '';
+      filterMonth = '';
+      filterDay = '';
+      renderChart();
+      renderHistory();
+    });
+  }
+
   function renderSummary() {
     var daySet = {};
     var amountMap = {};
@@ -365,7 +590,22 @@
   }
 
   function renderHistory() {
-    historyCount.textContent = '共 ' + state.rows.length + ' 笔';
+    renderFilterBar();
+    var active = !!(filterYear || filterMonth || filterDay);
+    var rows = state.rows;
+    if (active) {
+      rows = [];
+      for (var j = 0; j < state.rows.length; j++) {
+        var r = state.rows[j];
+        if (filterYear && r.day.substring(0, 4) !== filterYear) { continue; }
+        if (filterMonth && r.day.substring(5, 7) !== filterMonth) { continue; }
+        if (filterDay && r.day !== filterDay) { continue; }
+        rows.push(r);
+      }
+    }
+    historyCount.textContent = active
+      ? ('筛选 ' + rows.length + ' 笔 · 共 ' + state.rows.length + ' 笔')
+      : ('共 ' + state.rows.length + ' 笔');
     clearNode(historyBody);
     if (!state.rows.length) {
       var box = el('div', 'empty');
@@ -376,14 +616,23 @@
       moreBtn.hidden = true;
       return;
     }
+    if (!rows.length) {
+      var no = el('div', 'empty');
+      no.appendChild(el('div', 'empty-coin', '¥'));
+      no.appendChild(el('p', 'empty-title', '这段时间还没有记录'));
+      no.appendChild(el('p', 'empty-sub', '换个年份或月份，或点「清除筛选」'));
+      historyBody.appendChild(no);
+      moreBtn.hidden = true;
+      return;
+    }
     var list = el('ul', 'entries');
-    var shown = Math.min(state.rows.length, state.limit);
+    var shown = active ? rows.length : Math.min(rows.length, state.limit);
     for (var i = 0; i < shown; i++) {
-      list.appendChild(buildEntry(state.rows[i]));
+      list.appendChild(buildEntry(rows[i]));
     }
     historyBody.appendChild(list);
-    moreBtn.hidden = shown >= state.rows.length;
-    moreBtn.textContent = '查看更多（还有 ' + (state.rows.length - shown) + ' 笔）';
+    moreBtn.hidden = active || shown >= rows.length;
+    moreBtn.textContent = '查看更多（还有 ' + (rows.length - shown) + ' 笔）';
   }
 
   function updateFormState() {
@@ -413,6 +662,7 @@
 
   function renderAll() {
     renderSummary();
+    renderChart();
     renderHistory();
     updateFormState();
     prefillOnce();
@@ -725,10 +975,12 @@
     }
     if (importInput) { importInput.addEventListener('change', onImportPick); }
     $('strip').addEventListener('click', onStripTap);
+    setupChartAndFilter();
     setupUpdateEntry();
 
     if (!storageAvailable()) {
       renderStrip({}, {});
+      renderChart();
       storageBlocked();
       return;
     }
