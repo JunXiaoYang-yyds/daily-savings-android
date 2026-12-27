@@ -1,10 +1,10 @@
 # 每日存钱罐（Android）
 
-一个完全离线的记账打卡 App：每天记一笔，页面是本地打包的 HTML，数据只存在手机本机（WebView localStorage），不联网、不需要账号。
+一个本机记账打卡 App：每天记一笔，页面是本地打包的 HTML，数据只存在手机本机（WebView localStorage），不需要账号。**只有「检查更新」会联网**，存钱数据始终不出本机。
 
 ## 下载安装
 
-在手机浏览器打开本仓库的 Releases 页面，下载最新 `.apk` 安装即可（首次安装需允许「安装未知来源应用」）。
+在手机浏览器打开本仓库的 Releases 页面，下载最新 `.apk` 安装即可（首次安装需允许「安装未知来源应用」）。装好 v1.0.2 之后，一般不再需要手动下载 APK。
 
 - 包名：`com.junxiaoyang.dailysavings`
 - 最低系统：Android 7.0（API 24）
@@ -21,6 +21,7 @@
 - 导入备份：调用系统文件选择器，按天合并（同一天取更新时间较新的一条）
 - 每日 21:00 本地通知提醒（重启手机后自动恢复）
 - 表单草稿自动保存，杀掉 App 再开还在
+- **应用内更新**：启动时静默检查，页面功能更新自动热更生效；壳层新版本在「存钱记录」卡片下方点「更新」一键下载安装
 
 ## 目录结构
 
@@ -33,7 +34,23 @@ android/
   www/                                前端页面源码（index.html + app.js，打包进 assets/www）
 signing/keystore.jks.b64              发布签名密钥（base64）
 tools/build_apk.sh                    手工打包脚本：aapt2 → javac → d8 → zipalign → apksigner
+update.json                           应用内更新清单（版本号 / APK 地址）
+dist/                                 已构建 APK
 ```
+
+## 应用内更新怎么运作
+
+`update.json` 是唯一的版本源：
+
+| 字段 | 作用 |
+| --- | --- |
+| `wwwVersion` | 页面版本。改大后 App 会把 `android/www/index.html`、`app.js` 下载到本机并自动刷新；**改页面功能不用发新 APK** |
+| `apkVersionCode` | 壳版本。大于 App 内 `APK_VERSION_CODE` 时，页面出现「更新」按钮 |
+| `apkTag` / `apkAsset` | 新 APK 在 Release 里的 tag 与文件名，App 用系统下载器拉取并弹出安装界面 |
+
+- 更新源优先 `api.github.com`（contents API + raw 媒体类型），失败回退 `raw.githubusercontent.com`，请求带时间戳破 CDN 缓存。
+- 下载的新页面放在 `filesDir/www/`，`shouldInterceptRequest` 优先读它，来源仍是 `https://ds.local/`，localStorage 数据不变。
+- Android 不允许普通应用静默安装，所以壳更新仍需用户在系统安装界面点一次「安装」。
 
 ## 自己重新打包
 
