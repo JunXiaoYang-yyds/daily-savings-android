@@ -8,7 +8,7 @@
   var WEEK = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
   var DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
   var STRIP_DAYS = 14;
-  var PAGE_VERSION = 12; // 与仓库 update.json 的 wwwVersion 保持一致
+  var PAGE_VERSION = 13; // 与仓库 update.json 的 wwwVersion 保持一致
   var chartView = 'day';
   var filterYear = '';
   var filterMonth = '';
@@ -35,14 +35,22 @@
     forest: { name: '森绿', meta: '#0f513d', pattern: '硬币' },
     amber: { name: '暖杏', meta: '#a4561b', pattern: '钱袋' },
     ocean: { name: '静谧蓝', meta: '#165582', pattern: '柱图' },
-    night: { name: '墨夜', meta: '#153c30', pattern: '月牙' }
+    night: { name: '墨夜', meta: '#153c30', pattern: '月牙' },
+    candy: { name: '糖果乐园', meta: '#ff8fbd', pattern: '糖果' },
+    comic: { name: '漫画波普', meta: '#ffe45c', pattern: '爆炸星' },
+    bubble: { name: '泡泡海洋', meta: '#3fc8f2', pattern: '泡泡' }
   };
+  // 卡通主题沿用相近的桌面图标（卡通图案仅用于 App 内标志与 favicon）
+  var NATIVE_ICONS = { forest: 'forest', amber: 'amber', ocean: 'ocean', night: 'night' };
   // 与 Android 桌面图标（mipmap ic_launcher_{theme}）保持一致的配色
   var THEME_ICONS = {
     forest: { bg: '#1b6e54', coin: '#f4c76f', ring: '#e2ab45', ink: '#7a520c' },
     amber: { bg: '#c9792f', coin: '#ffe6b8', ring: '#f2be6a', ink: '#7e4a12' },
     ocean: { bg: '#2879b3', coin: '#fbe3b4', ring: '#ebc078', ink: '#765418' },
-    night: { bg: '#1f5644', coin: '#a8ecd0', ring: '#66cea6', ink: '#12503a' }
+    night: { bg: '#1f5644', coin: '#a8ecd0', ring: '#66cea6', ink: '#12503a' },
+    candy: { bg: '#ff9ec4', coin: '#fff3d1', ring: '#ffc4df', ink: '#e64b90' },
+    comic: { bg: '#ffe066', coin: '#151515', ring: '#151515', ink: '#151515' },
+    bubble: { bg: '#3fc8f2', coin: '#fff6cf', ring: '#fff6cf', ink: '#0a78ac' }
   };
   // 四套主题图标图案（与 Android 桌面图标 ic_launcher_{theme} 一一对应）
   var ICON_PATTERNS = {
@@ -66,6 +74,24 @@
       return '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" transform="translate(31 33) scale(2.25) translate(-12 -12)" fill="' + c + '"/>'
         + '<path d="M48 9l2.1 4.9 4.9 2.1-4.9 2.1L48 23l-2.1-4.9L41 16l4.9-2.1z" fill="' + c + '"/>'
         + '<circle cx="17.6" cy="19.6" r="1.9" fill="' + c + '"/>';
+    },
+    candy: function (c) {
+      return '<path d="M21 25L9 17v30l12-8z" fill="' + c + '"/>'
+        + '<path d="M43 25l12-8v30l-12-8z" fill="' + c + '"/>'
+        + '<circle cx="32" cy="32" r="14" fill="none" stroke="' + c + '" stroke-width="4"/>'
+        + '<circle cx="32" cy="32" r="4" fill="' + c + '"/>'
+        + '<path d="M23 26c5 4 13 4 18 0M23 38c5-4 13-4 18 0" fill="none" stroke="' + c + '" stroke-width="2.6" stroke-linecap="round"/>';
+    },
+    comic: function (c) {
+      return '<path d="M32 4 L36.9 13.6 L46 7.8 L45.4 18.6 L56.2 18 L50.4 27.1 L60 32 L50.4 36.9 L56.2 46 L45.4 45.4 L46 56.2 L36.9 50.4 L32 60 L27.1 50.4 L18 56.2 L18.6 45.4 L7.8 46 L13.6 36.9 L4 32 L13.6 27.1 L7.8 18 L18.6 18.6 L18 7.8 L27.1 13.6 Z" fill="none" stroke="' + c + '" stroke-width="3.4" stroke-linejoin="round"/>'
+        + '<text x="32" y="40.5" text-anchor="middle" font-family="Georgia,serif" font-size="22" font-weight="700" fill="' + c + '">\u00a5</text>';
+    },
+    bubble: function (c) {
+      return '<circle cx="30" cy="34" r="16" fill="none" stroke="' + c + '" stroke-width="3.6"/>'
+        + '<path d="M20 30a11 11 0 0 1 7-7" fill="none" stroke="' + c + '" stroke-width="3" stroke-linecap="round"/>'
+        + '<circle cx="48" cy="16" r="6.5" fill="none" stroke="' + c + '" stroke-width="3"/>'
+        + '<circle cx="50" cy="46" r="3.2" fill="' + c + '"/>'
+        + '<circle cx="14" cy="15" r="2.4" fill="' + c + '"/>';
     }
   };
   // 系统状态栏 / 导航栏底色（与各主题 --bg 一致）
@@ -73,7 +99,10 @@
     forest: { bg: '#f2f5f3', dark: false },
     amber: { bg: '#fbf6ee', dark: false },
     ocean: { bg: '#f0f5fa', dark: false },
-    night: { bg: '#111917', dark: true }
+    night: { bg: '#111917', dark: true },
+    candy: { bg: '#fff1f7', dark: false },
+    comic: { bg: '#ffe45c', dark: false },
+    bubble: { bg: '#eaf9fd', dark: false }
   };
   var theme = { preset: 'forest', color: '' };
 
@@ -1287,8 +1316,9 @@
     var bridge = window.AndroidBridge;
     if (!bridge) { return false; }
     var iconOk = false;
-    if (typeof bridge.setAppIcon === 'function') {
-      try { bridge.setAppIcon(theme.preset); iconOk = true; } catch (err) { /* 忽略 */ }
+    var nativeIcon = NATIVE_ICONS[theme.preset];
+    if (nativeIcon && typeof bridge.setAppIcon === 'function') {
+      try { bridge.setAppIcon(nativeIcon); iconOk = true; } catch (err) { /* 忽略 */ }
     }
     if (typeof bridge.setWindowTheme === 'function') {
       var ch = THEME_CHROME[theme.preset] || THEME_CHROME.forest;
@@ -1377,7 +1407,7 @@
           writeTheme();
           applyTheme();
           renderTheme();
-          toast('已切换主题：' + THEMES[key].name + (hasAppIconBridge() ? '，桌面图标已同步' : ''));
+          toast('已切换主题：' + THEMES[key].name + (hasAppIconBridge() && NATIVE_ICONS[key] ? '，桌面图标已同步' : ''));
         });
       })(cards[i]);
     }
