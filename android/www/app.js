@@ -6,7 +6,7 @@
   var WEEK = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
   var DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
   var STRIP_DAYS = 14;
-  var PAGE_VERSION = 7; // 与仓库 update.json 的 wwwVersion 保持一致
+  var PAGE_VERSION = 8; // 与仓库 update.json 的 wwwVersion 保持一致
   var chartView = 'day';
   var filterYear = '';
   var filterMonth = '';
@@ -33,6 +33,40 @@
   var amountInput, noteInput, form, submitBtn, chipBtns, typeBtns, historyBody, historyCount, moreBtn, toastNode;
   var exportBtn, importBtn, importInput;
   var toastTimer = null, draftTimer = null;
+
+  /* ------------------------------ 模块导航 ------------------------------ */
+
+  function switchTab(name) {
+    var views = document.querySelectorAll('.view');
+    var navs = document.querySelectorAll('.nav-btn');
+    var i, on;
+    for (i = 0; i < views.length; i++) {
+      on = (views[i].id === 'tab-' + name);
+      views[i].hidden = !on;
+    }
+    for (i = 0; i < navs.length; i++) {
+      on = (navs[i].getAttribute('data-tab') === name);
+      navs[i].className = on ? 'nav-btn active' : 'nav-btn';
+      if (on) { navs[i].setAttribute('aria-current', 'page'); }
+      else { navs[i].removeAttribute('aria-current'); }
+    }
+    try { window.scrollTo(0, 0); } catch (err) { /* 忽略 */ }
+  }
+
+  function setupTabs() {
+    var navs = document.querySelectorAll('.nav-btn');
+    for (var i = 0; i < navs.length; i++) {
+      (function (btn) {
+        btn.addEventListener('click', function () { switchTab(btn.getAttribute('data-tab')); });
+      })(navs[i]);
+    }
+    var gotos = document.querySelectorAll('[data-goto]');
+    for (i = 0; i < gotos.length; i++) {
+      (function (btn) {
+        btn.addEventListener('click', function () { switchTab(btn.getAttribute('data-goto')); });
+      })(gotos[i]);
+    }
+  }
 
   /* ------------------------------ 基础工具 ------------------------------ */
 
@@ -303,10 +337,10 @@
       var has = !!(got || took);
       abs = Math.abs(net);
       var cell = el('i', '');
-      var h = 10;
+      var h = 8;
       if (has) {
         hit++;
-        h = 24 + (max > 0 ? (abs / max) * 38 : 0);
+        h = 15 + (max > 0 ? (abs / max) * 20 : 0);
         cell.className = 'on' + (net < 0 ? ' is-out' : '');
       }
       cell.style.height = h.toFixed(1) + 'px';
@@ -504,8 +538,7 @@
       ? (Number(key.substring(5, 7)) + '月' + Number(key.substring(8, 10)) + '日')
       : (chartView === 'month' ? (filterYear + '年' + Number(filterMonth) + '月') : (key + '年'));
     toast(label + ' · ¥' + amt);
-    try { $('historyCard').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
-    catch (err) { try { $('historyCard').scrollIntoView(true); } catch (err2) { /* 忽略 */ } }
+    switchTab('records');
   }
 
   function renderFilterBar() {
@@ -708,6 +741,41 @@
     moreBtn.textContent = '查看更多（还有 ' + (rows.length - shown) + ' 笔）';
   }
 
+  function renderRecent() {
+    var box = $('recentBody');
+    if (!box) { return; }
+    clearNode(box);
+    if (!state.rows.length) {
+      box.appendChild(el('div', 'recent-empty', '还没有记录，今天存下第一笔吧'));
+      return;
+    }
+    var list = el('div', 'recent-list');
+    var n = Math.min(state.rows.length, 3);
+    for (var i = 0; i < n; i++) {
+      var row = state.rows[i];
+      var d = parseKey(row.day);
+      var item = el('div', 'recent-item');
+      item.setAttribute('role', 'button');
+      item.setAttribute('tabindex', '0');
+      var day = el('div', 'recent-day');
+      day.appendChild(el('b', '', pad2(d.getDate())));
+      day.appendChild(el('span', '', (d.getMonth() + 1) + '月'));
+      item.appendChild(day);
+      var mid = el('div', 'recent-mid');
+      var isOut = row.type === 'out';
+      mid.appendChild(el('div', 'recent-amt num' + (isOut ? ' out' : ''), (isOut ? '−¥' : '+¥') + money(row.amount)));
+      mid.appendChild(el('div', 'recent-note', (row.note || (isOut ? '取出' : '存入')) + (row.day === state.today ? ' · 今天' : '')));
+      item.appendChild(mid);
+      item.appendChild(el('span', 'recent-tag' + (isOut ? ' out' : ''), isOut ? '取出' : '存入'));
+      (function () {
+        item.addEventListener('click', function () { switchTab('records'); });
+        item.addEventListener('keydown', function (e) { if (e.key === 'Enter') { switchTab('records'); } });
+      })();
+      list.appendChild(item);
+    }
+    box.appendChild(list);
+  }
+
   function setFormType(type) {
     state.formType = type === 'out' ? 'out' : 'in';
     var isOut = state.formType === 'out';
@@ -773,6 +841,7 @@
     renderSummary();
     renderChart();
     renderHistory();
+    renderRecent();
     updateFormState();
     prefillOnce();
   }
@@ -1101,6 +1170,7 @@
     chipBtns = document.querySelectorAll('.chip');
     typeBtns = document.querySelectorAll('.type-btn');
     state.today = dateKey(new Date());
+    setupTabs();
     setupTypeTabs();
 
     for (var i = 0; i < chipBtns.length; i++) {
