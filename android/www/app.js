@@ -9,7 +9,7 @@
   var WEEK = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
   var DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
   var STRIP_DAYS = 14;
-  var PAGE_VERSION = 18; // 与仓库 update.json 的 wwwVersion 保持一致
+  var PAGE_VERSION = 19; // 与仓库 update.json 的 wwwVersion 保持一致
   var chartView = 'day';
   var filterYear = '';
   var filterMonth = '';
@@ -1318,8 +1318,9 @@
   // 玻璃变量由当前主题配色派生，切换主题或自定义主色时重新计算
   var MATERIAL_VARS = [
     '--glass-surface', '--glass-surface-2', '--glass-active', '--glass-border', '--glass-hi',
+    '--glass-inner', '--glass-sheen', '--glass-hero',
     '--glass-shadow', '--glass-shadow-color', '--glass-blur', '--glass-blur-sm',
-    '--glass-tint-1', '--glass-tint-2'
+    '--glass-tint-1', '--glass-tint-2', '--glass-tint-3'
   ];
 
   function readMaterial() {
@@ -1336,7 +1337,7 @@
     return /^#[0-9a-fA-F]{6}$/.test(v) ? v.toLowerCase() : fallback;
   }
 
-  /** 应用材质：普通材质清空玻璃变量；柔光玻璃按当前主题派生半透明、高光与描边变量。 */
+  /** 应用材质：普通材质清空玻璃变量；柔光玻璃按当前主题派生彩色光斑、半透明磨砂、高光与描边变量。 */
   function applyMaterial() {
     var root = document.documentElement;
     var i;
@@ -1348,20 +1349,35 @@
     var surface = themeHex(cs, '--surface', dark ? '#1b2522' : '#ffffff');
     var soft = themeHex(cs, '--soft', dark ? '#222e2a' : '#f5f8f6');
     var chip = themeHex(cs, '--chip-bg', dark ? '#24342f' : '#e7f3ed');
+    var green = themeHex(cs, '--green', dark ? '#7fd8b0' : '#0f513d');
     var green2 = themeHex(cs, '--green-2', '#1b8a66');
     var gold = themeHex(cs, '--gold', '#e4a73a');
     var ink = themeHex(cs, '--ink', dark ? '#e7f0ec' : '#16231d');
-    root.style.setProperty('--glass-surface', rgba(surface, dark ? 0.62 : 0.55));
-    root.style.setProperty('--glass-surface-2', rgba(soft, dark ? 0.52 : 0.5));
-    root.style.setProperty('--glass-active', rgba(chip, dark ? 0.72 : 0.7));
-    root.style.setProperty('--glass-border', dark ? 'rgba(255,255,255,.18)' : 'rgba(255,255,255,.78)');
-    root.style.setProperty('--glass-hi', dark ? 'rgba(255,255,255,.16)' : 'rgba(255,255,255,.75)');
-    root.style.setProperty('--glass-shadow', dark ? '0 18px 40px -24px rgba(0,0,0,.85)' : '0 16px 36px -24px ' + rgba(ink, 0.5));
+
+    // 卡片/弹窗：半透明底色 + 斜向高光层 + 白色描边与内圈高光
+    root.style.setProperty('--glass-surface', rgba(surface, dark ? 0.42 : 0.34));
+    root.style.setProperty('--glass-surface-2', rgba(soft, dark ? 0.4 : 0.32));
+    root.style.setProperty('--glass-active', rgba(chip, dark ? 0.62 : 0.56));
+    root.style.setProperty('--glass-border', dark ? 'rgba(255,255,255,.3)' : 'rgba(255,255,255,.92)');
+    root.style.setProperty('--glass-hi', dark ? 'rgba(255,255,255,.22)' : 'rgba(255,255,255,.95)');
+    root.style.setProperty('--glass-inner', dark ? 'rgba(255,255,255,.07)' : 'rgba(255,255,255,.42)');
+    root.style.setProperty('--glass-sheen', dark
+      ? 'linear-gradient(155deg,rgba(255,255,255,.2) 0%,rgba(255,255,255,.05) 30%,rgba(255,255,255,0) 58%)'
+      : 'linear-gradient(155deg,rgba(255,255,255,.78) 0%,rgba(255,255,255,.24) 30%,rgba(255,255,255,0) 58%)');
+    // 余额卡：浅色主题用主题主色半透明渐变，深色主题用深色磨砂 + 主题色柔光
+    root.style.setProperty('--glass-hero', dark
+      ? 'linear-gradient(150deg,' + rgba(green2, 0.34) + ' 0%,' + rgba(surface, 0.82) + ' 44%,' + rgba(soft, 0.9) + ' 100%)'
+      : 'linear-gradient(150deg,' + rgba(green2, 0.82) + ' 0%,' + rgba(green, 0.9) + ' 58%,' + rgba(green, 0.96) + ' 100%)');
+    root.style.setProperty('--glass-shadow', dark
+      ? '0 22px 46px -26px rgba(0,0,0,.9), 0 0 28px -8px ' + rgba(green2, 0.32) + ', 0 4px 14px -10px rgba(0,0,0,.55)'
+      : '0 22px 46px -26px ' + rgba(ink, 0.55) + ', 0 0 28px -6px ' + rgba(green2, 0.5) + ', 0 4px 14px -10px ' + rgba(ink, 0.26));
     root.style.setProperty('--glass-shadow-color', dark ? 'rgba(0,0,0,.8)' : rgba(ink, 0.5));
-    root.style.setProperty('--glass-blur', 'blur(18px) saturate(1.5)');
-    root.style.setProperty('--glass-blur-sm', 'blur(12px) saturate(1.4)');
-    root.style.setProperty('--glass-tint-1', rgba(green2, dark ? 0.3 : 0.36));
-    root.style.setProperty('--glass-tint-2', rgba(gold, dark ? 0.2 : 0.26));
+    root.style.setProperty('--glass-blur', 'blur(20px) saturate(1.8)');
+    root.style.setProperty('--glass-blur-sm', 'blur(12px) saturate(1.6)');
+    // 背景彩色光斑：主色 / 金色 / 深一档主色
+    root.style.setProperty('--glass-tint-1', rgba(green2, dark ? 0.58 : 0.78));
+    root.style.setProperty('--glass-tint-2', rgba(gold, dark ? 0.4 : 0.68));
+    root.style.setProperty('--glass-tint-3', rgba(green, dark ? 0.44 : 0.42));
   }
 
   function renderMaterial() {
