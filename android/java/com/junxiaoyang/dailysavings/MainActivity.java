@@ -70,9 +70,9 @@ public class MainActivity extends Activity {
     private static final String CRASH_LOG = "last_crash.txt";
 
     /* ------------------------------ 应用内更新 ------------------------------ */
-    private static final int APK_VERSION_CODE = 9;
-    private static final String APK_VERSION_NAME = "1.0.8";
-    private static final int BUILTIN_WWW_VERSION = 15;
+    private static final int APK_VERSION_CODE = 10;
+    private static final String APK_VERSION_NAME = "1.0.9";
+    private static final int BUILTIN_WWW_VERSION = 17;
     private static final String UPDATE_PREFS = "daily_savings_update";
     private static final String KEY_WWW_VERSION = "www_version";
     private static final String KEY_NOTIFIED_WWW = "notified_www_version";
@@ -584,7 +584,7 @@ public class MainActivity extends Activity {
 
     /* ------------------------------ 主题桌面图标与系统栏 ------------------------------ */
 
-    private static final String[] ICON_THEMES = {"forest", "amber", "ocean", "night", "candy", "comic", "bubble"};
+    private static final String[] ICON_THEMES = {"forest", "amber", "ocean", "night", "candy", "comic", "bubble", "aurora", "starry", "neon", "rainbow"};
     private static final String ICON_PREFS = "daily_savings_icon";
     private static final String KEY_ICON_THEME = "icon_theme";
     /** 跳去系统文件选择器/浏览器等外部界面时置 true：本次 onStop 先不切图标，避免外部界面被系统杀进程打断。 */
@@ -674,6 +674,18 @@ public class MainActivity extends Activity {
         }
         if ("bubble".equals(name)) {
             return "Bubble";
+        }
+        if ("aurora".equals(name)) {
+            return "Aurora";
+        }
+        if ("starry".equals(name)) {
+            return "Starry";
+        }
+        if ("neon".equals(name)) {
+            return "Neon";
+        }
+        if ("rainbow".equals(name)) {
+            return "Rainbow";
         }
         return "Forest";
     }
