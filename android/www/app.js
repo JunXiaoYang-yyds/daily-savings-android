@@ -4,11 +4,12 @@
   var STORE_KEY = 'daily-savings-records-v1';
   var REMIND_KEY = 'daily-savings-reminder-v1';
   var THEME_KEY = 'daily-savings-theme-v1';
+  var MATERIAL_KEY = 'daily-savings-material-v1';
   var DRAFT_PREFIX = 'daily-savings-draft:';
   var WEEK = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
   var DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
   var STRIP_DAYS = 14;
-  var PAGE_VERSION = 17; // 与仓库 update.json 的 wwwVersion 保持一致
+  var PAGE_VERSION = 18; // 与仓库 update.json 的 wwwVersion 保持一致
   var chartView = 'day';
   var filterYear = '';
   var filterMonth = '';
@@ -144,6 +145,7 @@
     rainbow: { bg: '#fff7fb', dark: false }
   };
   var theme = { preset: 'forest', color: '' };
+  var material = 'solid';
 
   var $ = function (id) { return document.getElementById(id); };
   var amountInput, noteInput, form, submitBtn, chipBtns, typeBtns, historyBody, historyCount, moreBtn, toastNode;
@@ -1312,6 +1314,87 @@
     try { localStorage.setItem(THEME_KEY, JSON.stringify(theme)); } catch (err) { /* 忽略 */ }
   }
 
+  // ---------------- 界面材质：普通 / 柔光玻璃 ----------------
+  // 玻璃变量由当前主题配色派生，切换主题或自定义主色时重新计算
+  var MATERIAL_VARS = [
+    '--glass-surface', '--glass-surface-2', '--glass-active', '--glass-border', '--glass-hi',
+    '--glass-shadow', '--glass-shadow-color', '--glass-blur', '--glass-blur-sm',
+    '--glass-tint-1', '--glass-tint-2'
+  ];
+
+  function readMaterial() {
+    try { return localStorage.getItem(MATERIAL_KEY) === 'glass' ? 'glass' : 'solid'; }
+    catch (err) { return 'solid'; }
+  }
+
+  function writeMaterial() {
+    try { localStorage.setItem(MATERIAL_KEY, material); } catch (err) { /* 忽略 */ }
+  }
+
+  function themeHex(cs, name, fallback) {
+    var v = String(cs.getPropertyValue(name) || '').trim();
+    return /^#[0-9a-fA-F]{6}$/.test(v) ? v.toLowerCase() : fallback;
+  }
+
+  /** 应用材质：普通材质清空玻璃变量；柔光玻璃按当前主题派生半透明、高光与描边变量。 */
+  function applyMaterial() {
+    var root = document.documentElement;
+    var i;
+    root.setAttribute('data-material', material);
+    for (i = 0; i < MATERIAL_VARS.length; i++) { root.style.removeProperty(MATERIAL_VARS[i]); }
+    if (material !== 'glass') { return; }
+    var cs = getComputedStyle(root);
+    var dark = !!(THEME_CHROME[theme.preset] && THEME_CHROME[theme.preset].dark);
+    var surface = themeHex(cs, '--surface', dark ? '#1b2522' : '#ffffff');
+    var soft = themeHex(cs, '--soft', dark ? '#222e2a' : '#f5f8f6');
+    var chip = themeHex(cs, '--chip-bg', dark ? '#24342f' : '#e7f3ed');
+    var green2 = themeHex(cs, '--green-2', '#1b8a66');
+    var gold = themeHex(cs, '--gold', '#e4a73a');
+    var ink = themeHex(cs, '--ink', dark ? '#e7f0ec' : '#16231d');
+    root.style.setProperty('--glass-surface', rgba(surface, dark ? 0.62 : 0.55));
+    root.style.setProperty('--glass-surface-2', rgba(soft, dark ? 0.52 : 0.5));
+    root.style.setProperty('--glass-active', rgba(chip, dark ? 0.72 : 0.7));
+    root.style.setProperty('--glass-border', dark ? 'rgba(255,255,255,.18)' : 'rgba(255,255,255,.78)');
+    root.style.setProperty('--glass-hi', dark ? 'rgba(255,255,255,.16)' : 'rgba(255,255,255,.75)');
+    root.style.setProperty('--glass-shadow', dark ? '0 18px 40px -24px rgba(0,0,0,.85)' : '0 16px 36px -24px ' + rgba(ink, 0.5));
+    root.style.setProperty('--glass-shadow-color', dark ? 'rgba(0,0,0,.8)' : rgba(ink, 0.5));
+    root.style.setProperty('--glass-blur', 'blur(18px) saturate(1.5)');
+    root.style.setProperty('--glass-blur-sm', 'blur(12px) saturate(1.4)');
+    root.style.setProperty('--glass-tint-1', rgba(green2, dark ? 0.3 : 0.36));
+    root.style.setProperty('--glass-tint-2', rgba(gold, dark ? 0.2 : 0.26));
+  }
+
+  function renderMaterial() {
+    var cards = document.querySelectorAll('.material-card');
+    for (var i = 0; i < cards.length; i++) {
+      var on = cards[i].getAttribute('data-material') === material;
+      cards[i].className = on ? 'material-card active' : 'material-card';
+      cards[i].setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
+    var name = $('materialName');
+    if (name) { name.textContent = material === 'glass' ? '柔光玻璃' : '普通材质'; }
+  }
+
+  function setupMaterial() {
+    material = readMaterial();
+    renderMaterial();
+    applyMaterial();
+    var cards = document.querySelectorAll('.material-card');
+    for (var i = 0; i < cards.length; i++) {
+      (function (btn) {
+        btn.addEventListener('click', function () {
+          var next = btn.getAttribute('data-material');
+          if (next !== 'glass' && next !== 'solid') { return; }
+          material = next;
+          writeMaterial();
+          applyMaterial();
+          renderMaterial();
+          toast(next === 'glass' ? '已切换材质：柔光玻璃' : '已切换材质：普通材质');
+        });
+      })(cards[i]);
+    }
+  }
+
   function patternFor(name) {
     return ICON_PATTERNS[name] || ICON_PATTERNS.forest;
   }
@@ -1417,6 +1500,7 @@
     if (meta) { meta.setAttribute('content', metaColor); }
     renderBrandMark(base);
     updateFavicon(favicon, base);
+    applyMaterial();
     syncNativeTheme();
   }
 
@@ -1619,6 +1703,7 @@
     state.today = dateKey(new Date());
     setupTabs();
     setupTheme();
+    setupMaterial();
     setupTypeTabs();
 
     for (var i = 0; i < chipBtns.length; i++) {
