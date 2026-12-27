@@ -8,7 +8,7 @@
   var WEEK = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
   var DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
   var STRIP_DAYS = 14;
-  var PAGE_VERSION = 14; // 与仓库 update.json 的 wwwVersion 保持一致
+  var PAGE_VERSION = 15; // 与仓库 update.json 的 wwwVersion 保持一致
   var chartView = 'day';
   var filterYear = '';
   var filterMonth = '';
@@ -1311,17 +1311,19 @@
   }
 
   function hasAppIconBridge() {
-    return !!(window.AndroidBridge && typeof window.AndroidBridge.setAppIcon === 'function');
+    var b = window.AndroidBridge;
+    return !!(b && typeof b.requestAppIcon === 'function');
   }
 
-  /** 通知原生层：切换桌面图标（预设主题）与系统栏配色。 */
+  /** 通知原生层：登记桌面图标（预设主题，离开应用后生效）与即时同步系统栏配色。 */
   function syncNativeTheme() {
     var bridge = window.AndroidBridge;
     if (!bridge) { return false; }
     var iconOk = false;
     var nativeIcon = NATIVE_ICONS[theme.preset];
-    if (nativeIcon && typeof bridge.setAppIcon === 'function') {
-      try { bridge.setAppIcon(nativeIcon); iconOk = true; } catch (err) { /* 忽略 */ }
+    // 只调 1.0.8+ 的延迟登记接口 requestAppIcon；旧壳的 setAppIcon 会立即切 alias 导致系统杀进程闪退，不再调用
+    if (nativeIcon && typeof bridge.requestAppIcon === 'function') {
+      try { bridge.requestAppIcon(nativeIcon); iconOk = true; } catch (err) { /* 忽略 */ }
     }
     if (typeof bridge.setWindowTheme === 'function') {
       var ch = THEME_CHROME[theme.preset] || THEME_CHROME.forest;
@@ -1410,7 +1412,7 @@
           writeTheme();
           applyTheme();
           renderTheme();
-          toast('已切换主题：' + THEMES[key].name + (hasAppIconBridge() && NATIVE_ICONS[key] ? '，桌面图标已同步' : ''));
+          toast('已切换主题：' + THEMES[key].name + (hasAppIconBridge() && NATIVE_ICONS[key] ? '，退出后自动换桌面图标' : ''));
         });
       })(cards[i]);
     }
