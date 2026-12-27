@@ -6,7 +6,7 @@
   var WEEK = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
   var DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
   var STRIP_DAYS = 14;
-  var PAGE_VERSION = 6; // 与仓库 update.json 的 wwwVersion 保持一致
+  var PAGE_VERSION = 7; // 与仓库 update.json 的 wwwVersion 保持一致
   var chartView = 'day';
   var filterYear = '';
   var filterMonth = '';
@@ -14,9 +14,15 @@
 
   var state = {
     rows: [],
-    todayRec: null,
+    todayIn: null,
+    todayOut: null,
+    formType: 'in',
     total: 0,
+    totalIn: 0,
+    totalOut: 0,
     month: 0,
+    monthIn: 0,
+    monthOut: 0,
     today: '',
     limit: 10,
     submitting: false,
@@ -24,7 +30,7 @@
   };
 
   var $ = function (id) { return document.getElementById(id); };
-  var amountInput, noteInput, form, submitBtn, chipBtns, historyBody, historyCount, moreBtn, toastNode;
+  var amountInput, noteInput, form, submitBtn, chipBtns, typeBtns, historyBody, historyCount, moreBtn, toastNode;
   var exportBtn, importBtn, importInput;
   var toastTimer = null, draftTimer = null;
 
@@ -148,13 +154,14 @@
     return {
       id: raw.id ? String(raw.id) : newId(),
       day: day,
+      type: raw.type === 'out' ? 'out' : 'in',
       amount: Math.round(amt * 100) / 100,
       note: note,
       updatedAt: isFinite(ts) && ts > 0 ? ts : 0
     };
   }
 
-  // 读取全部记录：按天保序去重（同一天只留更新时间较新的一条），倒序返回。
+  // 读取全部记录：按「天 + 类型」去重（同一天存入与取出可各留一笔，同类型取更新时间较新者），倒序返回。
   function readRecords() {
     var list = [];
     try {
@@ -170,20 +177,21 @@
       console.error('[存钱罐] 读取本机记录失败', err);
       return [];
     }
-    var byDay = {};
+    var byKey = {};
     for (var j = 0; j < list.length; j++) {
       var cur = list[j];
-      var old = byDay[cur.day];
-      if (!old || cur.updatedAt >= old.updatedAt) { byDay[cur.day] = cur; }
+      var slot = cur.day + '|' + cur.type;
+      var old = byKey[slot];
+      if (!old || cur.updatedAt >= old.updatedAt) { byKey[slot] = cur; }
     }
     var out = [];
-    for (var k in byDay) {
-      if (Object.prototype.hasOwnProperty.call(byDay, k)) { out.push(byDay[k]); }
+    for (var k in byKey) {
+      if (Object.prototype.hasOwnProperty.call(byKey, k)) { out.push(byKey[k]); }
     }
     out.sort(function (a, b) {
       if (a.day < b.day) { return 1; }
       if (a.day > b.day) { return -1; }
-      return 0;
+      return a.type === b.type ? 0 : (a.type === 'in' ? -1 : 1);
     });
     return out;
   }
@@ -217,7 +225,8 @@
     try {
       localStorage.setItem(draftKey(), JSON.stringify({
         amount: String(amountInput.value || ''),
-        note: String(noteInput.value || '')
+        note: String(noteInput.value || ''),
+        type: state.formType
       }));
     } catch (err) {
       /* 存储不可用时静默降级 */
@@ -237,24 +246,36 @@
   /* ------------------------------ 数据刷新 ------------------------------ */
 
   function computeTotals(rows) {
-    var totalCents = 0;
-    var monthCents = 0;
+    var inCents = 0, outCents = 0, monthIn = 0, monthOut = 0;
     var mKey = state.today.substring(0, 7);
     for (var i = 0; i < rows.length; i++) {
       var c = centsOf(rows[i].amount);
-      totalCents += c;
-      if (rows[i].day.substring(0, 7) === mKey) { monthCents += c; }
+      var isOut = rows[i].type === 'out';
+      if (isOut) { outCents += c; } else { inCents += c; }
+      if (rows[i].day.substring(0, 7) === mKey) {
+        if (isOut) { monthOut += c; } else { monthIn += c; }
+      }
     }
-    state.total = totalCents / 100;
-    state.month = monthCents / 100;
+    state.totalIn = inCents / 100;
+    state.totalOut = outCents / 100;
+    state.monthIn = monthIn / 100;
+    state.monthOut = monthOut / 100;
+    state.total = (inCents - outCents) / 100;
+    state.month = (monthIn - monthOut) / 100;
   }
 
   function reload() {
     var rows = readRecords();
     state.rows = rows;
-    state.todayRec = null;
+    state.todayIn = null;
+    state.todayOut = null;
     for (var i = 0; i < rows.length; i++) {
-      if (rows[i].day === state.today) { state.todayRec = rows[i]; break; }
+      if (rows[i].day !== state.today) { continue; }
+      if (rows[i].type === 'out') {
+        if (!state.todayOut) { state.todayOut = rows[i]; }
+      } else if (!state.todayIn) {
+        state.todayIn = rows[i];
+      }
     }
     computeTotals(rows);
     renderAll();
@@ -262,32 +283,37 @@
 
   /* ------------------------------ 渲染 ------------------------------ */
 
-  // 柱高按 14 天内单日最高金额归一化；未存的日子留一根矮底座。
-  function renderStrip(daySet, amountMap) {
+  // 柱高按 14 天内单日净额绝对值归一化；净取出显示砖红，未存的日子留一根矮底座。
+  function renderStrip(daySet, inMap, outMap) {
     var strip = $('strip');
     clearNode(strip);
     var max = 0;
-    var i, key, amount;
+    var i, key, net, abs;
     for (i = 0; i < STRIP_DAYS; i++) {
-      amount = amountMap[shiftKey(state.today, -i)] || 0;
-      if (amount > max) { max = amount; }
+      key = shiftKey(state.today, -i);
+      abs = Math.abs((inMap[key] || 0) - (outMap[key] || 0));
+      if (abs > max) { max = abs; }
     }
     var hit = 0;
     for (i = STRIP_DAYS - 1; i >= 0; i--) {
       key = shiftKey(state.today, -i);
-      amount = amountMap[key] || 0;
+      var got = inMap[key] || 0;
+      var took = outMap[key] || 0;
+      net = got - took;
+      var has = !!(got || took);
+      abs = Math.abs(net);
       var cell = el('i', '');
       var h = 10;
-      if (amount > 0) {
+      if (has) {
         hit++;
-        h = 24 + (max > 0 ? (amount / max) * 38 : 0);
-        cell.className = 'on';
+        h = 24 + (max > 0 ? (abs / max) * 38 : 0);
+        cell.className = 'on' + (net < 0 ? ' is-out' : '');
       }
       cell.style.height = h.toFixed(1) + 'px';
       if (key === state.today) { cell.className = (cell.className ? cell.className + ' ' : '') + 'today'; }
-      cell.title = key + (amount > 0 ? ' · ¥' + money(amount) : ' · 未存');
+      cell.title = key + (has ? ' · 存 ¥' + money(got) + ' / 取 ¥' + money(took) : ' · 未存');
       cell.setAttribute('data-day', key);
-      cell.setAttribute('data-amount', amount > 0 ? money(amount) : '');
+      cell.setAttribute('data-amount', has ? money(net) : '');
       strip.appendChild(cell);
     }
     if (hit === 0) { strip.appendChild(el('em', 'heat-hint', '还没有记录，今天存第一笔吧')); }
@@ -304,19 +330,20 @@
     var day = t.getAttribute('data-day') || '';
     var value = t.getAttribute('data-amount');
     var d = parseKey(day);
-    toast((d.getMonth() + 1) + '月' + d.getDate() + '日 · ' + (value ? '¥' + value : '还没存'));
+    toast((d.getMonth() + 1) + '月' + d.getDate() + '日 · ' + (value ? '净 ¥' + value : '还没存'));
   }
 
   /* ------------------------------ 日/月/年柱状图 ------------------------------ */
 
   function aggregate(rows, mode) {
-    var map = {};
+    var res = { inC: {}, outC: {} };
     for (var i = 0; i < rows.length; i++) {
       var key = mode === 'day' ? rows[i].day
         : (mode === 'month' ? rows[i].day.substring(0, 7) : rows[i].day.substring(0, 4));
-      map[key] = (map[key] || 0) + centsOf(rows[i].amount);
+      var bucket = rows[i].type === 'out' ? res.outC : res.inC;
+      bucket[key] = (bucket[key] || 0) + centsOf(rows[i].amount);
     }
-    return map;
+    return res;
   }
 
   function nextMonth(ym) {
@@ -326,19 +353,24 @@
     return y + '-' + pad2(m);
   }
 
-  function chartSeries(map, mode, today) {
+  function chartSeries(agg, mode, today) {
     var keys = [];
+    var seen = {};
     var k, first, cur, end, y0, y1, y;
-    for (k in map) {
-      if (!Object.prototype.hasOwnProperty.call(map, k)) { continue; }
-      if (mode === 'month') {
-        if (!first || k < first) { first = k; }
-      } else if (mode === 'year') {
-        y = Number(k);
-        if (!y0 || y < y0) { y0 = y; }
-        if (!y1 || y > y1) { y1 = y; }
-      } else {
-        keys.push(k);
+    var maps = [agg.inC, agg.outC];
+    for (var mi = 0; mi < maps.length; mi++) {
+      for (k in maps[mi]) {
+        if (!Object.prototype.hasOwnProperty.call(maps[mi], k) || seen[k]) { continue; }
+        seen[k] = true;
+        if (mode === 'month') {
+          if (!first || k < first) { first = k; }
+        } else if (mode === 'year') {
+          y = Number(k);
+          if (!y0 || y < y0) { y0 = y; }
+          if (!y1 || y > y1) { y1 = y; }
+        } else {
+          keys.push(k);
+        }
       }
     }
     if (mode === 'day') { keys.sort(); return keys; }
@@ -376,45 +408,66 @@
   function renderChart() {
     var body = $('chartBody');
     var summary = $('chartSummary');
-    var map = aggregate(state.rows, chartView);
-    var keys = chartSeries(map, chartView, state.today);
-    var total = 0, max = 0, hit = 0;
-    var i, k, c;
+    var legend = $('chartLegend');
+    var agg = aggregate(state.rows, chartView);
+    var keys = chartSeries(agg, chartView, state.today);
+    var inTotal = 0, outTotal = 0, max = 0, hit = 0;
+    var i, k, ic, oc, net;
     for (i = 0; i < keys.length; i++) {
-      c = map[keys[i]] || 0;
-      total += c;
-      if (c > max) { max = c; }
-      if (c > 0) { hit++; }
+      k = keys[i];
+      ic = agg.inC[k] || 0;
+      oc = agg.outC[k] || 0;
+      inTotal += ic;
+      outTotal += oc;
+      if (ic > max) { max = ic; }
+      if (oc > max) { max = oc; }
+      if (ic || oc) { hit++; }
     }
     clearNode(body);
     clearNode(summary);
+    if (legend) { legend.hidden = !keys.length; }
     if (!keys.length) {
       summary.textContent = '存下第一笔后，这里会出现按天 / 按月 / 按年的柱状图';
       body.appendChild(el('div', 'chart-empty', '暂无数据'));
       return;
     }
     var unit = chartView === 'day' ? '天' : (chartView === 'month' ? '个月' : '年');
-    summary.appendChild(document.createTextNode('有记录 ' + hit + ' ' + unit + ' · 合计 '));
-    summary.appendChild(el('b', '', '¥' + money(total / 100)));
+    summary.appendChild(document.createTextNode('有记录 ' + hit + ' ' + unit));
+    summary.appendChild(document.createTextNode(' · 存入 '));
+    summary.appendChild(el('b', '', '¥' + money(inTotal / 100)));
+    if (outTotal > 0) {
+      summary.appendChild(document.createTextNode(' · 取出 '));
+      summary.appendChild(el('b', 'out', '¥' + money(outTotal / 100)));
+    }
+    summary.appendChild(document.createTextNode(' · 净存 ¥' + money((inTotal - outTotal) / 100)));
     if (chartView === 'month' && hit > 0) {
-      summary.appendChild(document.createTextNode(' · 月均 ¥' + money(Math.round(total / hit) / 100)));
+      summary.appendChild(document.createTextNode(' · 月均 ¥' + money(Math.round((inTotal - outTotal) / hit) / 100)));
     }
     var scroll = el('div', 'chart-scroll');
     var bars = el('div', 'chart-bars');
     bars.id = 'chartBars';
     for (i = 0; i < keys.length; i++) {
       k = keys[i];
-      c = map[k] || 0;
-      var cls = 'bar-item ' + chartView + (c > 0 ? '' : ' zero') + (isBarSelected(k) ? ' sel' : '');
+      ic = agg.inC[k] || 0;
+      oc = agg.outC[k] || 0;
+      net = ic - oc;
+      var cls = 'bar-item ' + chartView + ((ic || oc) ? '' : ' zero') + (isBarSelected(k) ? ' sel' : '');
       var item = el('div', cls);
       item.setAttribute('data-key', k);
-      item.setAttribute('data-amount', money(c / 100));
-      item.title = k + ' · ¥' + money(c / 100);
+      item.setAttribute('data-amount', money(net / 100));
+      item.setAttribute('data-in', money(ic / 100));
+      item.setAttribute('data-out', money(oc / 100));
+      item.title = k + ' · 存 ¥' + money(ic / 100) + ' / 取 ¥' + money(oc / 100);
       var plot = el('div', 'bar-plot');
-      var col = el('span', 'bar-col');
-      col.style.height = (c > 0 && max > 0 ? Math.max(6, Math.round(8 + (c / max) * 104)) : 3) + 'px';
-      plot.appendChild(el('span', 'bar-val', shortAmount(c)));
-      plot.appendChild(col);
+      var pair = el('div', 'bar-pair');
+      var colIn = el('span', 'bar-col in');
+      colIn.style.height = (ic > 0 && max > 0 ? Math.max(6, Math.round(8 + (ic / max) * 104)) : 3) + 'px';
+      var colOut = el('span', 'bar-col out');
+      colOut.style.height = (oc > 0 && max > 0 ? Math.max(6, Math.round(8 + (oc / max) * 104)) : 3) + 'px';
+      pair.appendChild(colIn);
+      pair.appendChild(colOut);
+      plot.appendChild(el('span', 'bar-val', (ic || oc) ? shortAmount(net) : ''));
+      plot.appendChild(pair);
       item.appendChild(plot);
       item.appendChild(el('span', 'bar-label', barLabel(k, chartView)));
       bars.appendChild(item);
@@ -530,18 +583,24 @@
 
   function renderSummary() {
     var daySet = {};
-    var amountMap = {};
+    var inMap = {};
+    var outMap = {};
     var i, row;
     for (i = 0; i < state.rows.length; i++) {
       row = state.rows[i];
       daySet[row.day] = true;
-      amountMap[row.day] = (amountMap[row.day] || 0) + (Number(row.amount) || 0);
+      if (row.type === 'out') {
+        outMap[row.day] = (outMap[row.day] || 0) + centsOf(row.amount) / 100;
+      } else {
+        inMap[row.day] = (inMap[row.day] || 0) + centsOf(row.amount) / 100;
+      }
     }
     var keys = Object.keys(daySet).sort();
     var days = keys.length;
     var streak = computeStreak(daySet, state.today);
     var best = computeBest(keys);
-    var rec = state.todayRec;
+    var rec = state.todayIn;
+    var recOut = state.todayOut;
 
     $('heroTotal').textContent = money(state.total);
     $('kpiMonth').textContent = money(state.month);
@@ -553,15 +612,27 @@
     if (streak > 0) { sub += ' · 连续 ' + streak + ' 天'; }
     $('heroStreak').textContent = sub;
 
+    var flow = $('heroFlow');
+    if (flow) {
+      flow.hidden = state.totalOut <= 0;
+      flow.textContent = '累计存入 ¥' + money(state.totalIn) + ' · 累计取出 ¥' + money(state.totalOut);
+    }
+
     var chip = $('todayChip');
-    if (rec) {
-      chip.textContent = '今天已存 ¥' + money(rec.amount);
+    if (rec || recOut) {
+      if (recOut && !rec) {
+        chip.textContent = '今天已取 ¥' + money(recOut.amount);
+      } else if (rec && recOut) {
+        chip.textContent = '今天存 ¥' + money(rec.amount) + ' · 取 ¥' + money(recOut.amount);
+      } else {
+        chip.textContent = '今天已存 ¥' + money(rec.amount);
+      }
       chip.className = 'today-chip done';
     } else {
       chip.textContent = '今天还没存';
       chip.className = 'today-chip';
     }
-    renderStrip(daySet, amountMap);
+    renderStrip(daySet, inMap, outMap);
   }
 
   function buildEntry(row) {
@@ -575,8 +646,10 @@
 
     var main = el('div', 'entry-main');
     var amtRow = el('div', 'entry-amt-row');
-    amtRow.appendChild(el('span', 'entry-amt', '+¥' + money(row.amount)));
+    var isOut = row.type === 'out';
+    amtRow.appendChild(el('span', 'entry-amt' + (isOut ? ' out' : ''), (isOut ? '−¥' : '+¥') + money(row.amount)));
     if (row.day === state.today) { amtRow.appendChild(el('span', 'entry-tag', '今天')); }
+    if (isOut) { amtRow.appendChild(el('span', 'entry-tag out', '取出')); }
     main.appendChild(amtRow);
     if (row.note) { main.appendChild(el('div', 'entry-note', row.note)); }
     li.appendChild(main);
@@ -635,14 +708,46 @@
     moreBtn.textContent = '查看更多（还有 ' + (rows.length - shown) + ' 笔）';
   }
 
+  function setFormType(type) {
+    state.formType = type === 'out' ? 'out' : 'in';
+    var isOut = state.formType === 'out';
+    if (typeBtns && typeBtns.length) {
+      for (var i = 0; i < typeBtns.length; i++) {
+        var on = (typeBtns[i].getAttribute('data-type') === state.formType);
+        typeBtns[i].className = on ? 'type-btn active' : 'type-btn';
+        typeBtns[i].setAttribute('aria-pressed', on ? 'true' : 'false');
+      }
+    }
+    if (amountInput) { amountInput.setAttribute('aria-label', isOut ? '取出金额' : '存入金额'); }
+    if (noteInput) { noteInput.placeholder = isOut ? '这笔钱取出来做什么用？' : '这笔钱是从哪儿省下来的？'; }
+    updateFormState();
+  }
+
+  function setupTypeTabs() {
+    if (!typeBtns || !typeBtns.length) { return; }
+    for (var i = 0; i < typeBtns.length; i++) {
+      (function (btn) {
+        btn.addEventListener('click', function () {
+          var type = btn.getAttribute('data-type') === 'out' ? 'out' : 'in';
+          if (state.formType === type) { return; }
+          setFormType(type);
+          queueDraft();
+        });
+      })(typeBtns[i]);
+    }
+  }
+
   function updateFormState() {
-    var rec = state.todayRec;
+    var isOut = state.formType === 'out';
+    var rec = isOut ? state.todayOut : state.todayIn;
+    var verb = isOut ? '取' : '存';
     $('formHint').textContent = rec
-      ? '今天已存 ¥' + money(rec.amount) + '，改金额再保存会覆盖这一笔'
-      : '今天存下多少？';
+      ? '今天已' + verb + ' ¥' + money(rec.amount) + '，改金额再保存会覆盖这一笔'
+      : (isOut ? '今天要取出多少？' : '今天存下多少？');
     if (!state.submitting) {
       submitBtn.disabled = false;
-      submitBtn.textContent = rec ? '保存今天的修改' : '存入今天';
+      submitBtn.className = isOut ? 'btn-primary is-out' : 'btn-primary';
+      submitBtn.textContent = rec ? '保存今天的修改' : (isOut ? '取出今天' : '存入今天');
     }
   }
 
@@ -651,11 +756,15 @@
     state.prefilled = true;
     var draft = readDraft();
     if (draft && (draft.amount || draft.note)) {
+      if (draft.type === 'out' || draft.type === 'in') { setFormType(draft.type); }
       amountInput.value = draft.amount || '';
       noteInput.value = draft.note || '';
-    } else if (state.todayRec) {
-      amountInput.value = String(state.todayRec.amount || '');
-      noteInput.value = state.todayRec.note || '';
+    } else {
+      var rec = state.formType === 'out' ? state.todayOut : state.todayIn;
+      if (rec) {
+        amountInput.value = String(rec.amount || '');
+        noteInput.value = rec.note || '';
+      }
     }
     syncChips();
   }
@@ -700,13 +809,15 @@
       return;
     }
     var note = String(noteInput.value || '').trim().substring(0, 60);
-    var rec = state.todayRec;
+    var type = state.formType;
+    var isOut = type === 'out';
+    var rec = isOut ? state.todayOut : state.todayIn;
 
     var rows = readRecords();
     var now = Date.now();
     var replaced = false;
     for (var i = 0; i < rows.length; i++) {
-      if (rows[i].day === state.today) {
+      if (rows[i].day === state.today && rows[i].type === type) {
         rows[i].amount = val;
         rows[i].note = note;
         rows[i].updatedAt = now;
@@ -715,7 +826,7 @@
       }
     }
     if (!replaced) {
-      rows.push({ id: newId(), day: state.today, amount: val, note: note, updatedAt: now });
+      rows.push({ id: newId(), day: state.today, type: type, amount: val, note: note, updatedAt: now });
     }
 
     state.submitting = true;
@@ -733,13 +844,15 @@
     amountInput.value = '';
     noteInput.value = '';
     syncChips();
-    toast(rec ? '已更新今天的存钱金额' : '已存入 ¥' + money(val) + '，继续保持');
+    toast(rec
+      ? (isOut ? '已更新今天的取出金额' : '已更新今天的存钱金额')
+      : (isOut ? '已取出 ¥' + money(val) + '，记得记下用途' : '已存入 ¥' + money(val) + '，继续保持'));
     reload();
   }
 
   function removeEntry(row) {
     if (!row || !row.id) { return; }
-    var ok = window.confirm('删除 ' + row.day + ' 这笔 ¥' + money(row.amount) + ' 的记录？');
+    var ok = window.confirm('删除 ' + row.day + ' 这笔' + (row.type === 'out' ? '取出' : '存入') + ' ¥' + money(row.amount) + ' 的记录？');
     if (!ok) { return; }
     var rows = readRecords();
     var next = [];
@@ -769,6 +882,7 @@
     for (var i = 0; i < state.rows.length; i++) {
       records.push({
         day: state.rows[i].day,
+        type: state.rows[i].type,
         amount: state.rows[i].amount,
         note: state.rows[i].note,
         updatedAt: state.rows[i].updatedAt
@@ -810,21 +924,22 @@
     var rows = readRecords();
     var index = {};
     var i;
-    for (i = 0; i < rows.length; i++) { index[rows[i].day] = i; }
+    for (i = 0; i < rows.length; i++) { index[rows[i].day + '|' + rows[i].type] = i; }
     var added = 0;
     var updated = 0;
     for (i = 0; i < incoming.length; i++) {
       var item = sanitizeRecord(incoming[i]);
       if (!item) { continue; }
-      if (Object.prototype.hasOwnProperty.call(index, item.day)) {
-        var cur = rows[index[item.day]];
+      var slot = item.day + '|' + item.type;
+      if (Object.prototype.hasOwnProperty.call(index, slot)) {
+        var cur = rows[index[slot]];
         if (item.updatedAt >= cur.updatedAt) {
-          rows[index[item.day]] = item;
+          rows[index[slot]] = item;
           updated += 1;
         }
       } else {
         rows.push(item);
-        index[item.day] = rows.length - 1;
+        index[slot] = rows.length - 1;
         added += 1;
       }
     }
@@ -854,7 +969,7 @@
       toast('备份文件里没有记录');
       return;
     }
-    var ok = window.confirm('导入 ' + incoming.length + ' 笔记录？会合并到本机记录，同一天以较新的为准。');
+    var ok = window.confirm('导入 ' + incoming.length + ' 笔记录？会合并到本机记录，同一天的存入/取出分别以较新的为准。');
     if (!ok) { return; }
     mergeImported(incoming);
   }
@@ -984,7 +1099,9 @@
     importBtn = $('importBtn');
     importInput = $('importInput');
     chipBtns = document.querySelectorAll('.chip');
+    typeBtns = document.querySelectorAll('.type-btn');
     state.today = dateKey(new Date());
+    setupTypeTabs();
 
     for (var i = 0; i < chipBtns.length; i++) {
       (function (btn) {
@@ -1019,7 +1136,7 @@
     setupUpdateEntry();
 
     if (!storageAvailable()) {
-      renderStrip({}, {});
+      renderStrip({}, {}, {});
       renderChart();
       storageBlocked();
       return;
