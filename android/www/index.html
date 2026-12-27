@@ -1617,7 +1617,7 @@
     <section class="card transfer-card" id="transferCard" aria-label="转账待办" hidden>
       <div class="card-head"><h3>转账待办</h3><span class="count" id="transferCount"></span></div>
       <div class="transfer-list" id="transferList"></div>
-      <p class="form-tip">记完账后，把同金额从支付宝余额宝转到农行「时时付」；可一键复制金额，转完点「已转好」。</p>
+      <p class="form-tip">每存一笔就会生成一条待办；可逐笔复制金额、标记已转好。</p>
     </section>
 
     <section class="card" aria-label="记一笔">
@@ -1642,7 +1642,7 @@
         <label class="field-label" for="noteInput">备注（选填）</label>
         <input id="noteInput" name="note" type="text" maxlength="60" class="text-input" placeholder="这笔钱是从哪儿省下来的？">
         <button id="submitBtn" type="submit" class="btn-primary">存入今天</button>
-        <p class="form-tip">同一天存入与取出各记一笔；同类型再保存会覆盖当天金额。</p>
+        <p class="form-tip">同一天可以存多笔、取多笔；每存一笔都会单独生成一条转账待办。</p>
       </form>
     </section>
 
@@ -1827,7 +1827,7 @@
       <div class="setting-row">
         <div>
           <div class="setting-title">存储方式</div>
-          <div class="setting-sub">本机保存 · 页面 v20 · 清理数据前请先导出备份</div>
+          <div class="setting-sub">本机保存 · 页面 v21 · 清理数据前请先导出备份</div>
         </div>
       </div>
     </section>
@@ -1859,7 +1859,7 @@
 <div class="modal-backdrop" id="updateModal" hidden>
   <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="updateModalTitle">
     <span class="modal-badge">更新完成</span>
-    <h3 id="updateModalTitle">已更新到页面 v20</h3>
+    <h3 id="updateModalTitle">已更新到页面 v21</h3>
     <p class="modal-sub" id="updateModalSub">本次更新内容</p>
     <div id="updateModalBody"></div>
     <button id="updateModalOk" type="button" class="btn-primary">知道了</button>
