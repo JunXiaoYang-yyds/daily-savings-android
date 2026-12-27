@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0f513d">
+<link id="themeFavicon" rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%231b6e54'/%3E%3Ccircle cx='32' cy='32' r='19' fill='%23f4c76f' stroke='%23e2ab45' stroke-width='3'/%3E%3Ctext x='32' y='41' text-anchor='middle' font-family='Georgia,serif' font-size='24' font-weight='700' fill='%237a520c'%3E%C2%A5%3C/text%3E%3C/svg%3E">
 <title>每日存钱罐</title>
 <style>
   :root{
@@ -76,8 +77,8 @@
     --grid-line:rgba(230,235,231,.65);
     --zero-bar:#e8eeea;
     --scroll-thumb:#d3ded7;
-    --brand-mark-bg:linear-gradient(150deg,#fce6b2,#e4a73a);
-    --brand-mark-ink:#77500a;
+    --brand-mark-bg:linear-gradient(150deg,#1b6e54,#0a3528);
+    --brand-mark-ink:#f4c76f;
     --empty-coin-bg:linear-gradient(160deg,#fdf2d8,#f5e0ae);
     --empty-coin-ink:#b08527;
     --sk-grad:linear-gradient(90deg,#eef2ef 25%,#f8faf9 37%,#eef2ef 63%);
@@ -148,8 +149,8 @@
     --grid-line:rgba(239,229,215,.75);
     --zero-bar:#efe5d8;
     --scroll-thumb:#e0d1bc;
-    --brand-mark-bg:linear-gradient(150deg,#fce6b2,#e4a73a);
-    --brand-mark-ink:#77500a;
+    --brand-mark-bg:linear-gradient(150deg,#c9792f,#6d3412);
+    --brand-mark-ink:#ffe6b8;
     --empty-coin-bg:linear-gradient(160deg,#fdf2d8,#f5e0ae);
     --empty-coin-ink:#b08527;
     --sk-grad:linear-gradient(90deg,#f5ede0 25%,#fbf7f0 37%,#f5ede0 63%);
@@ -204,7 +205,8 @@
     --grid-line:rgba(226,235,243,.75);
     --zero-bar:#e5eef6;
     --scroll-thumb:#cad9e6;
-    --brand-mark-bg:linear-gradient(150deg,#fce6b2,#e4a73a);
+    --brand-mark-bg:linear-gradient(150deg,#2879b3,#0d3556);
+    --brand-mark-ink:#fbe3b4;
     --empty-coin-bg:linear-gradient(160deg,#fdf2d8,#f5e0ae);
     --sk-grad:linear-gradient(90deg,#eaf1f7 25%,#f6fafd 37%,#eaf1f7 63%);
   }
@@ -263,8 +265,8 @@
     --grid-line:rgba(44,58,53,.75);
     --zero-bar:#2d3c37;
     --scroll-thumb:#3a4b44;
-    --brand-mark-bg:linear-gradient(150deg,#f0c46f,#c68c2c);
-    --brand-mark-ink:#3d2a0a;
+    --brand-mark-bg:linear-gradient(150deg,#1f5644,#0d2720);
+    --brand-mark-ink:#a8ecd0;
     --empty-coin-bg:linear-gradient(160deg,#4a3b20,#362a16);
     --empty-coin-ink:#f0c46f;
     --sk-grad:linear-gradient(90deg,#232f2b 25%,#2d3b36 37%,#232f2b 63%);
@@ -561,7 +563,7 @@
   .dot-forest{ background:linear-gradient(145deg,#1b6e54,#0a3528); --dot-accent:#e4a73a; }
   .dot-amber{ background:linear-gradient(145deg,#c9792f,#6d3412); --dot-accent:#f5c778; }
   .dot-ocean{ background:linear-gradient(145deg,#2879b3,#0d3556); --dot-accent:#f4cd82; }
-  .dot-night{ background:linear-gradient(145deg,#1f5644,#0d2720); --dot-accent:#7fd8b0; }
+  .dot-night{ background:linear-gradient(145deg,#1b3a31,#0b1512); --dot-accent:#a8ecd0; }
   .theme-name{ display:block; font-size:13px; font-weight:700; line-height:1.2; }
   .theme-sub{ display:block; margin-top:2px; font-size:10.5px; color:var(--muted); }
   .theme-custom{ display:flex; align-items:center; gap:8px; margin-top:12px; padding-top:12px; border-top:1px solid var(--line); }
@@ -795,7 +797,7 @@
         <button id="applyThemeColorBtn" type="button" class="btn-soft">应用</button>
         <button id="resetThemeBtn" type="button" class="btn-soft">恢复默认</button>
       </div>
-      <p class="form-tip">主题会自动记住；自定义主色可叠加在任意预设上。</p>
+      <p class="form-tip">主题会自动记住；App 内图标与桌面图标随预设切换，自定义主色只改界面配色。</p>
     </section>
 
     <section class="card" aria-label="提醒设置">
@@ -857,7 +859,7 @@
       <div class="setting-row">
         <div>
           <div class="setting-title">存储方式</div>
-          <div class="setting-sub">本机保存 · 页面 v10 · 清理数据前请先导出备份</div>
+          <div class="setting-sub">本机保存 · 页面 v11 · 清理数据前请先导出备份</div>
         </div>
       </div>
     </section>
@@ -889,7 +891,7 @@
 <div class="modal-backdrop" id="updateModal" hidden>
   <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="updateModalTitle">
     <span class="modal-badge">更新完成</span>
-    <h3 id="updateModalTitle">已更新到页面 v10</h3>
+    <h3 id="updateModalTitle">已更新到页面 v11</h3>
     <p class="modal-sub" id="updateModalSub">本次更新内容</p>
     <div id="updateModalBody"></div>
     <button id="updateModalOk" type="button" class="btn-primary">知道了</button>
