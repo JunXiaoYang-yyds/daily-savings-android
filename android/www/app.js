@@ -2,11 +2,12 @@
   'use strict';
 
   var STORE_KEY = 'daily-savings-records-v1';
+  var REMIND_KEY = 'daily-savings-reminder-v1';
   var DRAFT_PREFIX = 'daily-savings-draft:';
   var WEEK = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
   var DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
   var STRIP_DAYS = 14;
-  var PAGE_VERSION = 8; // 与仓库 update.json 的 wwwVersion 保持一致
+  var PAGE_VERSION = 9; // 与仓库 update.json 的 wwwVersion 保持一致
   var chartView = 'day';
   var filterYear = '';
   var filterMonth = '';
@@ -28,6 +29,7 @@
     submitting: false,
     prefilled: false
   };
+  var remind = { enabled: true, hour: 21, minute: 0 };
 
   var $ = function (id) { return document.getElementById(id); };
   var amountInput, noteInput, form, submitBtn, chipBtns, typeBtns, historyBody, historyCount, moreBtn, toastNode;
@@ -1137,6 +1139,113 @@
     reader.readAsText(file);
   }
 
+  /* ------------------------------ 自定义提醒 ------------------------------ */
+
+  function padTime(n) { return n < 10 ? '0' + n : String(n); }
+
+  function readReminder() {
+    var fallback = { enabled: true, hour: 21, minute: 0 };
+    try {
+      var raw = localStorage.getItem(REMIND_KEY);
+      if (!raw) { return fallback; }
+      var o = JSON.parse(raw);
+      var h = Number(o.hour), m = Number(o.minute);
+      if (!isFinite(h) || h < 0 || h > 23) { h = 21; }
+      if (!isFinite(m) || m < 0 || m > 59) { m = 0; }
+      return { enabled: o.enabled !== false, hour: Math.floor(h), minute: Math.floor(m) };
+    } catch (err) {
+      return fallback;
+    }
+  }
+
+  function writeReminder(r) {
+    try { localStorage.setItem(REMIND_KEY, JSON.stringify(r)); } catch (err) { /* 忽略 */ }
+  }
+
+  function renderReminder() {
+    var toggle = $('remindToggle');
+    if (!toggle) { return; }
+    toggle.className = remind.enabled ? 'switch on' : 'switch';
+    toggle.setAttribute('aria-checked', remind.enabled ? 'true' : 'false');
+    var input = $('remindTime');
+    if (input) {
+      input.value = padTime(remind.hour) + ':' + padTime(remind.minute);
+      input.disabled = !remind.enabled;
+    }
+    if ($('remindTimeRow')) { $('remindTimeRow').hidden = !remind.enabled; }
+    if ($('saveRemindBtn')) { $('saveRemindBtn').hidden = !remind.enabled; }
+    var about = $('aboutRemind');
+    if (about) {
+      about.textContent = remind.enabled
+        ? ('每天 ' + padTime(remind.hour) + ':' + padTime(remind.minute) + ' 提醒（App 内生效）')
+        : '已关闭每日提醒';
+    }
+  }
+
+  function reminderBridge() {
+    return (window.AndroidBridge && typeof window.AndroidBridge.setReminder === 'function')
+      ? window.AndroidBridge : null;
+  }
+
+  function applyReminderToNative(enabled, hour, minute) {
+    var bridge = reminderBridge();
+    if (!bridge) { return false; }
+    bridge.setReminder(!!enabled, hour, minute);
+    if (enabled && bridge.requestNotificationPermission) { bridge.requestNotificationPermission(); }
+    return true;
+  }
+
+  function syncReminderFromNative() {
+    var bridge = reminderBridge();
+    if (!bridge || !bridge.getReminder) { return; }
+    try {
+      var o = JSON.parse(String(bridge.getReminder()));
+      var h = Number(o.hour), m = Number(o.minute);
+      if (isFinite(h) && h >= 0 && h <= 23 && isFinite(m) && m >= 0 && m <= 59) {
+        remind = { enabled: o.enabled !== false, hour: Math.floor(h), minute: Math.floor(m) };
+        writeReminder(remind);
+      }
+    } catch (err) { /* 忽略 */ }
+  }
+
+  function setupReminder() {
+    remind = readReminder();
+    syncReminderFromNative();
+    renderReminder();
+    var toggle = $('remindToggle');
+    var save = $('saveRemindBtn');
+    var input = $('remindTime');
+    if (toggle) {
+      toggle.addEventListener('click', function () {
+        remind.enabled = !remind.enabled;
+        writeReminder(remind);
+        renderReminder();
+        var native = applyReminderToNative(remind.enabled, remind.hour, remind.minute);
+        if (!native) {
+          toast(remind.enabled
+            ? ('已开启每天 ' + padTime(remind.hour) + ':' + padTime(remind.minute) + ' 提醒（App 内生效）')
+            : '已关闭每日提醒');
+        }
+      });
+    }
+    if (save) {
+      save.addEventListener('click', function () {
+        var val = String(input ? input.value : '').trim();
+        var m = /^(\d{1,2}):(\d{2})$/.exec(val);
+        if (!m) { toast('请选择有效的提醒时间'); return; }
+        var h = Number(m[1]), mi = Number(m[2]);
+        if (h < 0 || h > 23 || mi < 0 || mi > 59) { toast('请选择有效的提醒时间'); return; }
+        remind = { enabled: true, hour: h, minute: mi };
+        writeReminder(remind);
+        renderReminder();
+        var native = applyReminderToNative(true, h, mi);
+        if (!native) {
+          toast('已保存 ' + padTime(h) + ':' + padTime(mi) + '，App 内生效');
+        }
+      });
+    }
+  }
+
   /* ------------------------------ 启动 ------------------------------ */
 
   function storageBlocked() {
@@ -1204,6 +1313,7 @@
     $('strip').addEventListener('click', onStripTap);
     setupChartAndFilter();
     setupUpdateEntry();
+    setupReminder();
 
     if (!storageAvailable()) {
       renderStrip({}, {}, {});
