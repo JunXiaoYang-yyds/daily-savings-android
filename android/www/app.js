@@ -3,11 +3,12 @@
 
   var STORE_KEY = 'daily-savings-records-v1';
   var REMIND_KEY = 'daily-savings-reminder-v1';
+  var THEME_KEY = 'daily-savings-theme-v1';
   var DRAFT_PREFIX = 'daily-savings-draft:';
   var WEEK = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
   var DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
   var STRIP_DAYS = 14;
-  var PAGE_VERSION = 9; // 与仓库 update.json 的 wwwVersion 保持一致
+  var PAGE_VERSION = 10; // 与仓库 update.json 的 wwwVersion 保持一致
   var chartView = 'day';
   var filterYear = '';
   var filterMonth = '';
@@ -30,6 +31,13 @@
     prefilled: false
   };
   var remind = { enabled: true, hour: 21, minute: 0 };
+  var THEMES = {
+    forest: { name: '森绿', meta: '#0f513d' },
+    amber: { name: '暖杏', meta: '#a4561b' },
+    ocean: { name: '静谧蓝', meta: '#165582' },
+    night: { name: '墨夜', meta: '#153c30' }
+  };
+  var theme = { preset: 'forest', color: '' };
 
   var $ = function (id) { return document.getElementById(id); };
   var amountInput, noteInput, form, submitBtn, chipBtns, typeBtns, historyBody, historyCount, moreBtn, toastNode;
@@ -1139,6 +1147,158 @@
     reader.readAsText(file);
   }
 
+  /* ------------------------------ 界面主题 ------------------------------ */
+
+  function hexRgb(hex) {
+    var h = hex.replace('#', '');
+    return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
+  }
+
+  function toHex(c) {
+    var s = '';
+    for (var i = 0; i < 3; i++) {
+      var v = Math.max(0, Math.min(255, Math.round(c[i])));
+      s += (v < 16 ? '0' : '') + v.toString(16);
+    }
+    return '#' + s;
+  }
+
+  function shade(hex, ratio) {
+    var c = hexRgb(hex);
+    var target = ratio >= 0 ? 255 : 0;
+    var r = Math.abs(ratio);
+    return toHex([c[0] + (target - c[0]) * r, c[1] + (target - c[1]) * r, c[2] + (target - c[2]) * r]);
+  }
+
+  function mix(hex, other, ratio) {
+    var a = hexRgb(hex), b = hexRgb(other);
+    return toHex([a[0] + (b[0] - a[0]) * ratio, a[1] + (b[1] - a[1]) * ratio, a[2] + (b[2] - a[2]) * ratio]);
+  }
+
+  function rgba(hex, alpha) {
+    var c = hexRgb(hex);
+    return 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + alpha + ')';
+  }
+
+  function luminance(hex) {
+    var c = hexRgb(hex), a = [];
+    for (var i = 0; i < 3; i++) {
+      var v = c[i] / 255;
+      a.push(v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4));
+    }
+    return 0.2126 * a[0] + 0.7152 * a[1] + 0.0722 * a[2];
+  }
+
+  function readTheme() {
+    var fallback = { preset: 'forest', color: '' };
+    try {
+      var raw = localStorage.getItem(THEME_KEY);
+      if (!raw) { return fallback; }
+      var o = JSON.parse(raw);
+      return {
+        preset: THEMES[o.preset] ? o.preset : 'forest',
+        color: /^#[0-9a-fA-F]{6}$/.test(String(o.color || '')) ? String(o.color).toLowerCase() : ''
+      };
+    } catch (err) { return fallback; }
+  }
+
+  function writeTheme() {
+    try { localStorage.setItem(THEME_KEY, JSON.stringify(theme)); } catch (err) { /* 忽略 */ }
+  }
+
+  function applyTheme() {
+    var root = document.documentElement;
+    var base = theme.preset;
+    var customVars = [
+      '--green', '--green-2', '--green-ink', '--chip-bg', '--chip-ink',
+      '--nav-active-bg', '--toast-bg', '--hero-grad', '--hero-shadow',
+      '--btn-grad', '--btn-shadow'
+    ];
+    for (var i = 0; i < customVars.length; i++) { root.style.removeProperty(customVars[i]); }
+    root.setAttribute('data-theme', base);
+    var meta = document.querySelector('meta[name="theme-color"]');
+    var metaColor = THEMES[base].meta;
+
+    if (theme.color) {
+      var c = theme.color, dark = base === 'night';
+      var primary = dark ? shade(c, 0.20) : shade(c, -0.32);
+      var bright = dark ? c : shade(c, 0.08);
+      var tint = dark ? mix(c, '#1b2522', 0.82) : mix(c, '#ffffff', 0.88);
+      var hero1 = dark ? shade(c, -0.42) : shade(c, 0.18);
+      var hero2 = dark ? shade(c, -0.58) : shade(c, -0.12);
+      var hero3 = dark ? shade(c, -0.70) : shade(c, -0.42);
+      root.style.setProperty('--green', primary);
+      root.style.setProperty('--green-2', bright);
+      root.style.setProperty('--green-ink', (dark && luminance(c) > 0.45) ? '#0d2a1e' : '#fff');
+      root.style.setProperty('--chip-bg', tint);
+      root.style.setProperty('--chip-ink', primary);
+      root.style.setProperty('--nav-active-bg', tint);
+      root.style.setProperty('--toast-bg', rgba(dark ? c : shade(c, -0.28), .95));
+      root.style.setProperty('--hero-grad', 'radial-gradient(110% 90% at 100% -20%,rgba(228,167,58,' + (dark ? '.16' : '.22') + '),transparent 55%),linear-gradient(145deg,' + hero1 + ' 0%,' + hero2 + ' 55%,' + hero3 + ' 100%)');
+      root.style.setProperty('--hero-shadow', '0 18px 34px -26px ' + rgba(shade(c, -0.45), .9));
+      root.style.setProperty('--btn-grad', 'linear-gradient(180deg,' + (dark ? shade(c, -0.05) : shade(c, 0.10)) + ',' + (dark ? shade(c, -0.28) : shade(c, -0.20)) + ')');
+      root.style.setProperty('--btn-shadow', rgba(shade(c, -0.25), .95));
+      metaColor = dark ? '#153c30' : primary;
+    }
+    if (meta) { meta.setAttribute('content', metaColor); }
+  }
+
+  function renderTheme() {
+    var cards = document.querySelectorAll('.theme-card');
+    for (var i = 0; i < cards.length; i++) {
+      var on = cards[i].getAttribute('data-theme') === theme.preset;
+      cards[i].className = on ? 'theme-card active' : 'theme-card';
+      cards[i].setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
+    var name = $('themeName');
+    if (name) { name.textContent = THEMES[theme.preset].name + (theme.color ? ' · 自定义' : ''); }
+    var picker = $('themeColor');
+    if (picker) { picker.value = theme.color || THEMES[theme.preset].meta; }
+  }
+
+  function setupTheme() {
+    theme = readTheme();
+    applyTheme();
+    renderTheme();
+    var cards = document.querySelectorAll('.theme-card');
+    for (var i = 0; i < cards.length; i++) {
+      (function (btn) {
+        btn.addEventListener('click', function () {
+          var key = btn.getAttribute('data-theme');
+          if (!THEMES[key]) { return; }
+          theme = { preset: key, color: '' };
+          writeTheme();
+          applyTheme();
+          renderTheme();
+          toast('已切换主题：' + THEMES[key].name);
+        });
+      })(cards[i]);
+    }
+    var applyBtn = $('applyThemeColorBtn');
+    if (applyBtn) {
+      applyBtn.addEventListener('click', function () {
+        var input = $('themeColor');
+        var val = input ? String(input.value || '').toLowerCase() : '';
+        if (!/^#[0-9a-f]{6}$/.test(val)) { toast('请选择有效的主色'); return; }
+        theme.color = val;
+        writeTheme();
+        applyTheme();
+        renderTheme();
+        toast('已应用自定义主色 ' + val.toUpperCase());
+      });
+    }
+    var resetBtn = $('resetThemeBtn');
+    if (resetBtn) {
+      resetBtn.addEventListener('click', function () {
+        theme = { preset: 'forest', color: '' };
+        writeTheme();
+        applyTheme();
+        renderTheme();
+        toast('已恢复默认主题');
+      });
+    }
+  }
+
   /* ------------------------------ 自定义提醒 ------------------------------ */
 
   function padTime(n) { return n < 10 ? '0' + n : String(n); }
@@ -1280,6 +1440,7 @@
     typeBtns = document.querySelectorAll('.type-btn');
     state.today = dateKey(new Date());
     setupTabs();
+    setupTheme();
     setupTypeTabs();
 
     for (var i = 0; i < chipBtns.length; i++) {
