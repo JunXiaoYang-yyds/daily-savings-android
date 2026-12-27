@@ -12,9 +12,9 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.MediaStore;
+import android.graphics.Color;
 import android.view.View;
 import android.view.Window;
-import android.view.WindowInsetsController;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -23,6 +23,10 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.Button;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import org.json.JSONObject;
@@ -34,7 +38,12 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.io.PrintWriter;
+import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
+
+import java.util.HashMap;
+import java.util.Map;
 
 /**
  * 每日存钱罐：一个只装本机页面的 WebView 壳。
@@ -48,6 +57,7 @@ public class MainActivity extends Activity {
     private static final int REQ_PICK_BACKUP = 1001;
     private static final int REQ_NOTIF_PERM = 1002;
     private static final int PAGE_BG = 0xFFF6F1E7;
+    private static final String CRASH_LOG = "last_crash.txt";
 
     private WebView webView;
     private ValueCallback<Uri[]> pendingCallback;
@@ -56,10 +66,28 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        setupWindow();
-        ensureChannel(this);
-        ReminderReceiver.schedule(this);
-        NotificationHelper.showIfDueToday(this);
+        // 全局兜底：任何未捕获异常先写到本机文件，下次打开时显示出来
+        installCrashHandler();
+
+        String last = readCrashLog();
+        if (last != null && last.length() > 0) {
+            showCrashScreen(last);
+            return;
+        }
+
+        try {
+            startApp();
+        } catch (Throwable t) {
+            writeCrashLog(t);
+            showCrashScreen(readCrashLog());
+        }
+    }
+
+    private void startApp() {
+        try { setupWindow(); } catch (Throwable ignored) { }
+        try { ensureChannel(this); } catch (Throwable ignored) { }
+        try { ReminderReceiver.schedule(this); } catch (Throwable ignored) { }
+        try { NotificationHelper.showIfDueToday(this); } catch (Throwable ignored) { }
 
         webView = new WebView(this);
         webView.setBackgroundColor(PAGE_BG);
@@ -120,6 +148,102 @@ public class MainActivity extends Activity {
         webView.loadUrl(BASE_URL + "index.html");
     }
 
+    /* ------------------------------ 崩溃诊断 ------------------------------ */
+
+    private void installCrashHandler() {
+        final Thread.UncaughtExceptionHandler prev = Thread.getDefaultUncaughtExceptionHandler();
+        Thread.setDefaultUncaughtExceptionHandler(new Thread.UncaughtExceptionHandler() {
+            @Override
+            public void uncaughtException(Thread thread, Throwable t) {
+                try {
+                    writeCrashLog(t);
+                } catch (Throwable ignored) {
+                }
+                if (prev != null) {
+                    prev.uncaughtException(thread, t);
+                }
+            }
+        });
+    }
+
+    private void writeCrashLog(Throwable t) {
+        try {
+            StringWriter sw = new StringWriter();
+            t.printStackTrace(new PrintWriter(sw));
+            String header = "Android " + Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT + ")"
+                    + " / " + Build.MANUFACTURER + " " + Build.MODEL + "\n";
+            FileOutputStream fos = openFileOutput(CRASH_LOG, MODE_PRIVATE);
+            fos.write((header + sw.toString()).getBytes(StandardCharsets.UTF_8));
+            fos.flush();
+            fos.close();
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private String readCrashLog() {
+        try {
+            InputStream in = openFileInput(CRASH_LOG);
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            byte[] buf = new byte[4096];
+            int n;
+            while ((n = in.read(buf)) != -1) {
+                out.write(buf, 0, n);
+            }
+            in.close();
+            return new String(out.toByteArray(), StandardCharsets.UTF_8);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /** 崩溃后不再白屏闪退，直接把堆栈显示出来，方便截图定位。 */
+    private void showCrashScreen(String log) {
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(PAGE_BG);
+        root.setPadding(24, 48, 24, 24);
+
+        TextView title = new TextView(this);
+        title.setText("启动失败（错误详情）");
+        title.setTextColor(Color.rgb(14, 74, 56));
+        title.setTextSize(20);
+        root.addView(title);
+
+        TextView hint = new TextView(this);
+        hint.setText("把下面这段截图发给我，就能定位问题。点「清除并重试」可再次尝试启动。");
+        hint.setTextColor(Color.rgb(90, 90, 90));
+        hint.setTextSize(13);
+        hint.setPadding(0, 8, 0, 16);
+        root.addView(hint);
+
+        ScrollView scroll = new ScrollView(this);
+        TextView body = new TextView(this);
+        body.setText(log == null ? "(无日志)" : log);
+        body.setTextColor(Color.rgb(30, 30, 30));
+        body.setTextSize(11);
+        body.setTextIsSelectable(true);
+        scroll.addView(body);
+        root.addView(scroll, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
+
+        Button retry = new Button(this);
+        retry.setText("清除并重试");
+        retry.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                try {
+                    deleteFile(CRASH_LOG);
+                } catch (Throwable ignored) {
+                }
+                recreate();
+            }
+        });
+        root.addView(retry, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+
+        setContentView(root);
+    }
+
     private WebResourceResponse serveAsset(String relPath) {
         if (relPath == null || relPath.indexOf("..") >= 0) {
             return notFound();
@@ -140,14 +264,19 @@ public class MainActivity extends Activity {
             } else {
                 mime = "text/html";
             }
-            return new WebResourceResponse(mime, "utf-8", in);
-        } catch (IOException e) {
+            Map<String, String> headers = new HashMap<String, String>();
+            headers.put("Cache-Control", "no-store");
+            headers.put("Access-Control-Allow-Origin", "*");
+            return new WebResourceResponse(mime, "utf-8", 200, "OK", headers, in);
+        } catch (Throwable e) {
             return notFound();
         }
     }
 
     private WebResourceResponse notFound() {
-        return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found", null,
+        Map<String, String> headers = new HashMap<String, String>();
+        headers.put("Cache-Control", "no-store");
+        return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found", headers,
                 new ByteArrayInputStream("not found".getBytes(StandardCharsets.UTF_8)));
     }
 
@@ -155,14 +284,8 @@ public class MainActivity extends Activity {
         Window window = getWindow();
         window.setStatusBarColor(PAGE_BG);
         window.setNavigationBarColor(PAGE_BG);
-        if (Build.VERSION.SDK_INT >= 30) {
-            WindowInsetsController c = window.getInsetsController();
-            if (c != null) {
-                c.setSystemBarsAppearance(
-                        WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS,
-                        WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS);
-            }
-        } else if (Build.VERSION.SDK_INT >= 23) {
+        // 只用低版本就存在 API，避免 ART 校验到高版本类型导致整类 VerifyError
+        if (Build.VERSION.SDK_INT >= 23) {
             int flags = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
             if (Build.VERSION.SDK_INT >= 26) {
                 flags |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
