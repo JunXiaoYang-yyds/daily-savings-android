@@ -1,8 +1,8 @@
 {
-  "wwwVersion": 4,
+  "wwwVersion": 5,
   "apkVersionCode": 3,
   "apkVersionName": "1.0.2",
   "apkTag": "v1.0.2",
   "apkAsset": "daily-savings-1.0.2.apk",
-  "notes": "更新提示改报页面版本，并说明启动自动检查、无需每天点"
+  "notes": "新增按天/按月/按年柱状图与年份月份筛选，可查全部历史记录"
 }
