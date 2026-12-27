@@ -1,8 +1,8 @@
 {
-  "wwwVersion": 5,
-  "apkVersionCode": 3,
-  "apkVersionName": "1.0.2",
-  "apkTag": "v1.0.2",
-  "apkAsset": "daily-savings-1.0.2.apk",
-  "notes": "新增按天/按月/按年柱状图与年份月份筛选，可查全部历史记录"
+  "wwwVersion": 6,
+  "apkVersionCode": 4,
+  "apkVersionName": "1.0.3",
+  "apkTag": "v1.0.3",
+  "apkAsset": "daily-savings-1.0.3.apk",
+  "notes": "新增「更新内容通知」：每次自动更新完成后弹窗 + 通知栏总结本次改动。\n- 上一版（v5）：按天/按月/按年柱状图、点柱筛选与年月筛选查更久记录\n- 本次（v6）：更新后自动展示版本号与更新要点，不用再猜改了什么"
 }
