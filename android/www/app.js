@@ -8,7 +8,7 @@
   var WEEK = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
   var DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
   var STRIP_DAYS = 14;
-  var PAGE_VERSION = 15; // 与仓库 update.json 的 wwwVersion 保持一致
+  var PAGE_VERSION = 16; // 与仓库 update.json 的 wwwVersion 保持一致
   var chartView = 'day';
   var filterYear = '';
   var filterMonth = '';
@@ -38,9 +38,14 @@
     night: { name: '墨夜', meta: '#153c30', pattern: '月牙' },
     candy: { name: '糖果乐园', meta: '#ff8fbd', pattern: '糖果' },
     comic: { name: '漫画波普', meta: '#ffe45c', pattern: '爆炸星' },
-    bubble: { name: '泡泡海洋', meta: '#3fc8f2', pattern: '泡泡' }
+    bubble: { name: '泡泡海洋', meta: '#3fc8f2', pattern: '泡泡' },
+    aurora: { name: '极光流', meta: '#071a24', pattern: '极光' },
+    starry: { name: '星夜', meta: '#0a1024', pattern: '流星' },
+    neon: { name: '霓虹', meta: '#0b0b12', pattern: '闪电' },
+    rainbow: { name: '彩虹', meta: '#ff8fbd', pattern: '彩虹' }
   };
-  // 七套主题均可切换 Android 桌面图标（对应 APK 里的 Launcher* activity-alias）
+  // 七套静态主题可切换 Android 桌面图标（对应 APK 里的 Launcher* activity-alias）；
+  // 四套动态主题（aurora/starry/neon/rainbow）只改页面与动效，桌面图标保持不变
   var NATIVE_ICONS = {
     forest: 'forest', amber: 'amber', ocean: 'ocean', night: 'night',
     candy: 'candy', comic: 'comic', bubble: 'bubble'
@@ -53,7 +58,11 @@
     night: { bg: '#1f5644', coin: '#a8ecd0', ring: '#66cea6', ink: '#12503a' },
     candy: { bg: '#ff9ec4', coin: '#fff3d1', ring: '#ffc4df', ink: '#e64b90' },
     comic: { bg: '#ffe066', coin: '#151515', ring: '#151515', ink: '#151515' },
-    bubble: { bg: '#3fc8f2', coin: '#fff6cf', ring: '#fff6cf', ink: '#0a78ac' }
+    bubble: { bg: '#3fc8f2', coin: '#fff6cf', ring: '#fff6cf', ink: '#0a78ac' },
+    aurora: { bg: '#0e3b3f', coin: '#7ff5cf', ring: '#54e0c0', ink: '#0a2a2e' },
+    starry: { bg: '#1b2450', coin: '#ffe9a8', ring: '#8f9cff', ink: '#111737' },
+    neon: { bg: '#141422', coin: '#35e6ff', ring: '#ff4fa3', ink: '#0b0b12' },
+    rainbow: { bg: '#ffe3f0', coin: '#e8437a', ring: '#ffb84d', ink: '#7b3bd6' }
   };
   // 七套主题图标图案（与 Android 桌面图标 ic_launcher_{theme} 一一对应）
   var ICON_PATTERNS = {
@@ -95,6 +104,29 @@
         + '<circle cx="48" cy="16" r="6.5" fill="none" stroke="' + c + '" stroke-width="3"/>'
         + '<circle cx="50" cy="46" r="3.2" fill="' + c + '"/>'
         + '<circle cx="14" cy="15" r="2.4" fill="' + c + '"/>';
+    },
+    aurora: function (c) {
+      return '<path d="M7 22C16 10 24 34 34 22S50 10 57 20" fill="none" stroke="' + c + '" stroke-width="4.4" stroke-linecap="round"/>'
+        + '<path d="M7 36C16 24 24 48 34 36S50 24 57 34" fill="none" stroke="' + c + '" stroke-width="4.4" stroke-linecap="round" opacity=".72"/>'
+        + '<path d="M7 50C16 38 24 62 34 50S50 38 57 48" fill="none" stroke="' + c + '" stroke-width="4.4" stroke-linecap="round" opacity=".45"/>'
+        + '<circle cx="50" cy="10" r="2.4" fill="' + c + '"/>';
+    },
+    starry: function (c) {
+      return '<path d="M38 12l5.4 11 12.1 1.7-8.8 8.5 2.1 12.1L38 39.6 27.2 45.3l2.1-12.1-8.8-8.5 12.1-1.7z" fill="' + c + '"/>'
+        + '<path d="M12 56L26 42" fill="none" stroke="' + c + '" stroke-width="3.4" stroke-linecap="round" opacity=".6"/>'
+        + '<circle cx="12" cy="26" r="2.2" fill="' + c + '"/>'
+        + '<circle cx="20" cy="14" r="1.6" fill="' + c + '" opacity=".7"/>';
+    },
+    neon: function (c) {
+      return '<path d="M36 4L14 36h15l-5 24 26-36H34z" fill="' + c + '"/>'
+        + '<circle cx="14" cy="14" r="2.4" fill="' + c + '"/>'
+        + '<circle cx="51" cy="52" r="2" fill="' + c + '" opacity=".7"/>';
+    },
+    rainbow: function (c) {
+      return '<path d="M10 46a22 22 0 0 1 44 0" fill="none" stroke="' + c + '" stroke-width="4.6" stroke-linecap="round"/>'
+        + '<path d="M19 46a13 13 0 0 1 26 0" fill="none" stroke="' + c + '" stroke-width="4.6" stroke-linecap="round" opacity=".72"/>'
+        + '<circle cx="10" cy="55" r="3.2" fill="' + c + '"/>'
+        + '<circle cx="54" cy="55" r="3.2" fill="' + c + '"/>';
     }
   };
   // 系统状态栏 / 导航栏底色（与各主题 --bg 一致）
@@ -105,7 +137,11 @@
     night: { bg: '#111917', dark: true },
     candy: { bg: '#fff1f7', dark: false },
     comic: { bg: '#ffe45c', dark: false },
-    bubble: { bg: '#eaf9fd', dark: false }
+    bubble: { bg: '#eaf9fd', dark: false },
+    aurora: { bg: '#071a24', dark: true },
+    starry: { bg: '#070b1c', dark: true },
+    neon: { bg: '#0b0b12', dark: true },
+    rainbow: { bg: '#fff7fb', dark: false }
   };
   var theme = { preset: 'forest', color: '' };
 
