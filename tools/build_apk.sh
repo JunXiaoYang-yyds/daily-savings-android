@@ -47,7 +47,7 @@ cp -r "$ROOT/android/www" "$ROOT/android/assets/www"
   -R "$OUT/res.zip" --java "$OUT/gen" \
   -A "$ROOT/android/assets" \
   --min-sdk-version 24 --target-sdk-version 34 \
-  --version-code 9 --version-name 1.0.8 --auto-add-overlay
+  --version-code 10 --version-name 1.0.9 --auto-add-overlay
 
 # 5) 编译 Java
 find "$ROOT/android/java" -name "*.java" > "$OUT/sources.txt"
@@ -75,6 +75,6 @@ PY
   --ks "$OUT/keystore/release.jks" --ks-key-alias dailysavings \
   --ks-pass pass:DailySavings2026 --key-pass pass:DailySavings2026 \
   --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true \
-  --out "$DIST/daily-savings-1.0.8.apk" "$OUT/app-aligned.apk"
+  --out "$DIST/daily-savings-1.0.9.apk" "$OUT/app-aligned.apk"
 
-echo "OK -> $DIST/daily-savings-1.0.8.apk"
+echo "OK -> $DIST/daily-savings-1.0.9.apk"
