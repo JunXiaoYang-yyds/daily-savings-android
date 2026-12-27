@@ -7,6 +7,7 @@ import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.ContentValues;
 import android.content.BroadcastReceiver;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
@@ -69,9 +70,9 @@ public class MainActivity extends Activity {
     private static final String CRASH_LOG = "last_crash.txt";
 
     /* ------------------------------ 应用内更新 ------------------------------ */
-    private static final int APK_VERSION_CODE = 5;
-    private static final String APK_VERSION_NAME = "1.0.4";
-    private static final int BUILTIN_WWW_VERSION = 9;
+    private static final int APK_VERSION_CODE = 6;
+    private static final String APK_VERSION_NAME = "1.0.5";
+    private static final int BUILTIN_WWW_VERSION = 11;
     private static final String UPDATE_PREFS = "daily_savings_update";
     private static final String KEY_WWW_VERSION = "www_version";
     private static final String KEY_NOTIFIED_WWW = "notified_www_version";
@@ -110,6 +111,9 @@ public class MainActivity extends Activity {
 
     private void startApp() {
         try { setupWindow(); } catch (Throwable ignored) { }
+        try {
+            applyAppIcon(getSharedPreferences(ICON_PREFS, MODE_PRIVATE).getString(KEY_ICON_THEME, "forest"));
+        } catch (Throwable ignored) { }
         try { ensureChannel(this); } catch (Throwable ignored) { }
         try { ReminderReceiver.schedule(this); } catch (Throwable ignored) { }
         try { NotificationHelper.showIfDueToday(this); } catch (Throwable ignored) { }
@@ -578,6 +582,109 @@ public class MainActivity extends Activity {
         }
     }
 
+    /* ------------------------------ 主题桌面图标与系统栏 ------------------------------ */
+
+    private static final String[] ICON_THEMES = {"forest", "amber", "ocean", "night"};
+    private static final String ICON_PREFS = "daily_savings_icon";
+    private static final String KEY_ICON_THEME = "icon_theme";
+
+    /** 按主题名切换桌面图标（activity-alias）；已一致时不重复操作。 */
+    void applyAppIcon(String preset) {
+        try {
+            String name = normalizeIconTheme(preset);
+            SharedPreferences sp = getSharedPreferences(ICON_PREFS, MODE_PRIVATE);
+            if (!name.equals(sp.getString(KEY_ICON_THEME, "forest"))) {
+                sp.edit().putString(KEY_ICON_THEME, name).apply();
+            }
+            String pkg = getPackageName();
+            PackageManager pm = getPackageManager();
+            ComponentName target = new ComponentName(pkg, pkg + ".Launcher" + iconAliasSuffix(name));
+            boolean targetOn = isAliasEnabled(pm, target, "forest".equals(name));
+            boolean othersOff = true;
+            for (String t : ICON_THEMES) {
+                if (t.equals(name)) {
+                    continue;
+                }
+                ComponentName cn = new ComponentName(pkg, pkg + ".Launcher" + iconAliasSuffix(t));
+                if (isAliasEnabled(pm, cn, false)) {
+                    othersOff = false;
+                }
+            }
+            if (targetOn && othersOff) {
+                return;
+            }
+            // 先启用目标 alias，再关闭其余，避免出现「一个入口都没有」的瞬间
+            pm.setComponentEnabledSetting(target,
+                    PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP);
+            for (String t : ICON_THEMES) {
+                if (t.equals(name)) {
+                    continue;
+                }
+                ComponentName cn = new ComponentName(pkg, pkg + ".Launcher" + iconAliasSuffix(t));
+                pm.setComponentEnabledSetting(cn,
+                        PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP);
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private static String normalizeIconTheme(String preset) {
+        if (preset != null) {
+            for (String t : ICON_THEMES) {
+                if (t.equals(preset)) {
+                    return t;
+                }
+            }
+        }
+        return "forest";
+    }
+
+    private static String iconAliasSuffix(String name) {
+        if ("amber".equals(name)) {
+            return "Amber";
+        }
+        if ("ocean".equals(name)) {
+            return "Ocean";
+        }
+        if ("night".equals(name)) {
+            return "Night";
+        }
+        return "Forest";
+    }
+
+    private boolean isAliasEnabled(PackageManager pm, ComponentName cn, boolean defaultOn) {
+        int st = pm.getComponentEnabledSetting(cn);
+        if (st == PackageManager.COMPONENT_ENABLED_STATE_ENABLED) {
+            return true;
+        }
+        if (st == PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+                || st == PackageManager.COMPONENT_ENABLED_STATE_DISABLED_USER) {
+            return false;
+        }
+        return defaultOn;
+    }
+
+    /** 页面主题切换时同步系统状态栏 / 导航栏底色与图标明暗。 */
+    private void applyWindowTheme(String bgHex, boolean dark) {
+        try {
+            int color = Color.parseColor(bgHex);
+            Window window = getWindow();
+            window.setStatusBarColor(color);
+            window.setNavigationBarColor(color);
+            if (Build.VERSION.SDK_INT >= 23) {
+                int flags = dark ? 0 : View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+                if (!dark && Build.VERSION.SDK_INT >= 26) {
+                    flags |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+                }
+                window.getDecorView().setSystemUiVisibility(flags);
+            }
+            if (webView != null) {
+                webView.setBackgroundColor(color);
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
     @Override
     public void onBackPressed() {
         if (webView != null && webView.canGoBack()) {
@@ -680,6 +787,28 @@ public class MainActivity extends Activity {
                 @Override
                 public void run() {
                     askNotificationPermissionIfNeeded();
+                }
+            });
+        }
+
+        /** 页面切换主题时同步桌面图标（forest / amber / ocean / night）。 */
+        @JavascriptInterface
+        public void setAppIcon(final String preset) {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    applyAppIcon(preset);
+                }
+            });
+        }
+
+        /** 页面切换主题时同步系统栏配色（深色主题去掉深色图标标志）。 */
+        @JavascriptInterface
+        public void setWindowTheme(final String bgHex, final boolean dark) {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    applyWindowTheme(bgHex, dark);
                 }
             });
         }
