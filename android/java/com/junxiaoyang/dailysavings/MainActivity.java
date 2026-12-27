@@ -70,9 +70,9 @@ public class MainActivity extends Activity {
     private static final String CRASH_LOG = "last_crash.txt";
 
     /* ------------------------------ 应用内更新 ------------------------------ */
-    private static final int APK_VERSION_CODE = 6;
-    private static final String APK_VERSION_NAME = "1.0.5";
-    private static final int BUILTIN_WWW_VERSION = 11;
+    private static final int APK_VERSION_CODE = 7;
+    private static final String APK_VERSION_NAME = "1.0.6";
+    private static final int BUILTIN_WWW_VERSION = 12;
     private static final String UPDATE_PREFS = "daily_savings_update";
     private static final String KEY_WWW_VERSION = "www_version";
     private static final String KEY_NOTIFIED_WWW = "notified_www_version";
