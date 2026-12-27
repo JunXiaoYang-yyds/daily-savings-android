@@ -8,7 +8,7 @@
   var WEEK = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
   var DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
   var STRIP_DAYS = 14;
-  var PAGE_VERSION = 16; // 与仓库 update.json 的 wwwVersion 保持一致
+  var PAGE_VERSION = 17; // 与仓库 update.json 的 wwwVersion 保持一致
   var chartView = 'day';
   var filterYear = '';
   var filterMonth = '';
@@ -44,11 +44,11 @@
     neon: { name: '霓虹', meta: '#0b0b12', pattern: '闪电' },
     rainbow: { name: '彩虹', meta: '#ff8fbd', pattern: '彩虹' }
   };
-  // 七套静态主题可切换 Android 桌面图标（对应 APK 里的 Launcher* activity-alias）；
-  // 四套动态主题（aurora/starry/neon/rainbow）只改页面与动效，桌面图标保持不变
+  // 十一套主题均可切换 Android 桌面图标（对应 APK 1.0.9+ 里的 Launcher* activity-alias）
   var NATIVE_ICONS = {
     forest: 'forest', amber: 'amber', ocean: 'ocean', night: 'night',
-    candy: 'candy', comic: 'comic', bubble: 'bubble'
+    candy: 'candy', comic: 'comic', bubble: 'bubble',
+    aurora: 'aurora', starry: 'starry', neon: 'neon', rainbow: 'rainbow'
   };
   // 与 Android 桌面图标（mipmap ic_launcher_{theme}）保持一致的配色
   var THEME_ICONS = {
@@ -64,7 +64,7 @@
     neon: { bg: '#141422', coin: '#35e6ff', ring: '#ff4fa3', ink: '#0b0b12' },
     rainbow: { bg: '#ffe3f0', coin: '#e8437a', ring: '#ffb84d', ink: '#7b3bd6' }
   };
-  // 七套主题图标图案（与 Android 桌面图标 ic_launcher_{theme} 一一对应）
+  // 十一套主题图标图案（与 Android 桌面图标 ic_launcher_{theme} 一一对应）
   var ICON_PATTERNS = {
     forest: function (c) {
       return '<circle cx="32" cy="32" r="18.5" fill="none" stroke="' + c + '" stroke-width="3.8"/>'
