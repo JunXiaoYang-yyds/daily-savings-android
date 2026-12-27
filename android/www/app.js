@@ -6,6 +6,7 @@
   var WEEK = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
   var DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
   var STRIP_DAYS = 14;
+  var PAGE_VERSION = 4; // 与仓库 update.json 的 wwwVersion 保持一致
 
   var state = {
     rows: [],
@@ -614,9 +615,16 @@
 
   /* ------------------------------ 应用内更新（仅 App 内可见） ------------------------------ */
 
-  // 原生检查结果回调：msg=提示文案，hasApkUpdate=是否有新 APK 可装
+  // 原生检查结果回调：msg=提示文案，hasApkUpdate=是否有新 APK 可装。
+  // 原生侧只认 APK 版本，这里改成报页面版本，避免「已是最新版本(1.0.2)」被误当成页面没更新。
   window.__dsOnUpdate = function (msg, hasApkUpdate) {
-    toast(msg || '检查完成');
+    var text = msg || '检查完成';
+    if (text.indexOf('已是最新版本') === 0) {
+      text = '已是最新 · 页面 v' + PAGE_VERSION;
+    } else if (text.indexOf('页面已更新到最新版') === 0) {
+      text = '页面已更新到 v' + PAGE_VERSION + '，自动生效';
+    }
+    toast(text);
     var btn = $('installApkBtn');
     if (btn) { btn.hidden = !hasApkUpdate; }
   };
@@ -626,6 +634,8 @@
     var row = $('updateRow');
     if (!bridge || !row) { return; }
     row.hidden = false;
+    var note = $('updateNote');
+    if (note) { note.hidden = false; }
     var check = $('checkUpdateBtn');
     var install = $('installApkBtn');
     if (check && bridge.checkUpdate) {
