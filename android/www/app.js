@@ -6,7 +6,7 @@
   var WEEK = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
   var DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
   var STRIP_DAYS = 14;
-  var PAGE_VERSION = 5; // 与仓库 update.json 的 wwwVersion 保持一致
+  var PAGE_VERSION = 6; // 与仓库 update.json 的 wwwVersion 保持一致
   var chartView = 'day';
   var filterYear = '';
   var filterMonth = '';
@@ -865,21 +865,61 @@
 
   /* ------------------------------ 应用内更新（仅 App 内可见） ------------------------------ */
 
-  // 原生检查结果回调：msg=提示文案，hasApkUpdate=是否有新 APK 可装。
-  // 原生侧只认 APK 版本，这里改成报页面版本，避免「已是最新版本(1.0.2)」被误当成页面没更新。
-  window.__dsOnUpdate = function (msg, hasApkUpdate) {
+  function showUpdateModal(notes, ver) {
+    var modal = $('updateModal');
+    var body = $('updateModalBody');
+    var title = $('updateModalTitle');
+    if (!modal || !body) { return; }
+    if (title) { title.textContent = '已更新到页面 v' + (ver || PAGE_VERSION); }
+    clearNode(body);
+    var raw = String(notes || '').trim();
+    var lines = raw ? raw.split(/\r?\n/) : ['页面已更新，功能与体验已优化。'];
+    var ul = el('ul', 'modal-list');
+    for (var i = 0; i < lines.length; i++) {
+      var s = lines[i].replace(/^\s*[-*•\d.、)\s]+/, '').trim();
+      if (!s) { continue; }
+      ul.appendChild(el('li', '', s));
+    }
+    body.appendChild(ul);
+    modal.hidden = false;
+  }
+
+  function closeUpdateModal() {
+    var modal = $('updateModal');
+    if (modal) { modal.hidden = true; }
+  }
+
+  // 原生检查结果回调：msg=提示文案，hasApkUpdate=是否有新 APK 可装，notes=本次更新内容，newVersion=新页面版本。
+  // 原生侧只认 APK 版本，这里改成报页面版本，避免「已是最新版本」被误当成页面没更新。
+  window.__dsOnUpdate = function (msg, hasApkUpdate, notes, newVersion) {
     var text = msg || '检查完成';
+    var isUpdate = text.indexOf('页面已更新到最新版') === 0 || text.indexOf('发现新版本') === 0;
     if (text.indexOf('已是最新版本') === 0) {
       text = '已是最新 · 页面 v' + PAGE_VERSION;
     } else if (text.indexOf('页面已更新到最新版') === 0) {
-      text = '页面已更新到 v' + PAGE_VERSION + '，自动生效';
+      text = '页面已更新到 v' + (newVersion || PAGE_VERSION) + '，自动生效';
     }
     toast(text);
     var btn = $('installApkBtn');
     if (btn) { btn.hidden = !hasApkUpdate; }
+    if (isUpdate && notes && String(notes).trim()) {
+      showUpdateModal(notes, newVersion || PAGE_VERSION);
+    }
   };
 
   function setupUpdateEntry() {
+    var modal = $('updateModal');
+    var ok = $('updateModalOk');
+    if (ok) { ok.addEventListener('click', closeUpdateModal); }
+    if (modal) {
+      modal.addEventListener('click', function (e) {
+        if (e.target === modal) { closeUpdateModal(); }
+      });
+    }
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' || e.keyCode === 27) { closeUpdateModal(); }
+    });
+
     var bridge = nativeBridge();
     var row = $('updateRow');
     if (!bridge || !row) { return; }
