@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">每日存钱罐</string>
+    <string name="notif_channel_name">每日存钱提醒</string>
+    <string name="notif_channel_desc">每天晚上 9 点提醒记账</string>
+    <string name="notif_title">每日存钱罐</string>
+    <string name="notif_text">今天的一笔存了吗？点一下记上</string>
+</resources>
