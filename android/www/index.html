@@ -1438,6 +1438,51 @@
   }
 
 
+  /* ---------- 存钱计划 ---------- */
+  .plan-card .card-head h3::before{
+    content:''; display:inline-block; width:8px; height:8px; border-radius:50%;
+    background:var(--green-2); margin-right:7px; vertical-align:1px;
+  }
+  .plan-top{ display:flex; align-items:flex-start; justify-content:space-between; gap:8px; margin:1px 0 8px; }
+  .plan-purpose{ margin:0; font-size:16px; font-weight:750; color:var(--ink); line-height:1.35; word-break:break-word; }
+  .plan-badge{
+    flex:0 0 auto; font-size:10.5px; font-weight:700; color:var(--gold-deep); background:var(--gold-chip-bg);
+    border:var(--border-w) var(--border-style) var(--gold-chip-border); border-radius:var(--radius-tag); padding:3px 9px; white-space:nowrap;
+  }
+  .plan-nums{ display:flex; align-items:baseline; justify-content:space-between; gap:10px; }
+  .plan-saved{ margin:0; font-size:12px; color:var(--muted); line-height:1.4; }
+  .plan-saved b{ font-size:19px; font-weight:750; color:var(--ink); margin:0 1px; }
+  .plan-saved .cny{ font-size:12px; font-weight:600; color:var(--muted); }
+  .plan-target{ font-size:11.5px; }
+  .plan-pct{ margin:0; font-size:18px; font-weight:750; color:var(--green); line-height:1.2; white-space:nowrap; }
+  .plan-pct.done{ color:var(--gold-deep); }
+  .plan-bar{
+    position:relative; height:10px; margin:9px 0 7px; border-radius:var(--radius-tag); overflow:hidden;
+    background:var(--soft); border:var(--border-w) var(--border-style) var(--line);
+  }
+  .plan-bar i{
+    display:block; height:100%; width:0; border-radius:var(--radius-tag);
+    background:linear-gradient(90deg,var(--green-2),var(--green));
+    transition:width .45s ease;
+  }
+  .plan-bar.done i{ background:linear-gradient(90deg,var(--gold-light),var(--gold)); }
+  .plan-sub{ margin:0; font-size:11.5px; color:var(--muted); line-height:1.5; }
+  .plan-sub.done{ color:var(--gold-deep); font-weight:700; }
+  .plan-actions{ display:flex; gap:8px; margin-top:11px; }
+  .plan-actions .btn-soft{ flex:1 1 0; margin:0; padding:8px 10px; font-size:12px; }
+  .plan-empty{ text-align:center; padding:4px 0 2px; }
+  .plan-empty-tip{ margin:0 0 10px; font-size:12.5px; color:var(--muted); line-height:1.6; }
+  .plan-empty .btn-primary{ width:auto; margin:0; padding:10px 22px; display:inline-block; }
+  #planForm .field-label{ margin-top:11px; }
+  #planForm .field-label:first-child{ margin-top:0; }
+  .plan-form-actions{ display:flex; gap:8px; margin-top:12px; }
+  .plan-form-actions .btn-primary{ flex:1 1 0; width:auto; margin:0; }
+  .plan-form-actions .btn-ghost{ flex:0 0 auto; width:auto; margin:0; padding:10px 18px; }
+  @media (prefers-reduced-motion: reduce){
+    .plan-bar i{ transition:none; }
+  }
+  :root[data-material="glass"] .plan-bar{ background:var(--glass-surface-2); border-color:var(--glass-border); }
+  :root[data-material="glass"] .plan-actions .btn-soft{ background:var(--glass-surface-2); border-color:var(--glass-border); }
   /* ---------- 转账待办 ---------- */
   .transfer-card .card-head h3::before{
     content:''; display:inline-block; width:8px; height:8px; border-radius:50%;
@@ -1612,6 +1657,43 @@
       <div class="kpi"><p class="kpi-label">连续打卡</p><p class="kpi-value num"><span id="kpiStreak">0</span><span class="unit">天</span></p></div>
       <div class="kpi"><p class="kpi-label">最长连续</p><p class="kpi-value num"><span id="kpiBest">0</span><span class="unit">天</span></p></div>
       <div class="kpi"><p class="kpi-label">本月净存</p><p class="kpi-value num"><span class="cur">¥</span><span id="kpiMonth">0.00</span></p></div>
+    </section>
+
+    <section class="card plan-card" id="planCard" aria-label="存钱计划">
+      <div class="card-head"><h3>存钱计划</h3><span class="count" id="planState">未制定</span></div>
+      <div id="planView" hidden>
+        <div class="plan-top">
+          <p class="plan-purpose" id="planPurpose"></p>
+          <span class="plan-badge" id="planBadge" hidden>已达成</span>
+        </div>
+        <div class="plan-nums">
+          <p class="plan-saved">已存 <span class="cny">¥</span><b id="planSaved">0.00</b><span class="plan-target"> / 目标 ¥<span id="planTarget">0.00</span></span></p>
+          <p class="plan-pct num" id="planPct">0%</p>
+        </div>
+        <div class="plan-bar" id="planBar" role="progressbar" aria-label="计划完成度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="planFill"></i></div>
+        <p class="plan-sub" id="planSub">还差 ¥0.00</p>
+        <div class="plan-actions">
+          <button type="button" class="btn-soft" id="planEditBtn">修改计划</button>
+          <button type="button" class="btn-soft" id="planClearBtn">清除计划</button>
+        </div>
+      </div>
+      <div id="planEmpty" class="plan-empty">
+        <p class="plan-empty-tip">定一个存钱目标，把每一笔攒下来的钱累到目标金额。</p>
+        <button type="button" class="btn-primary" id="planNewBtn">制定计划</button>
+      </div>
+      <form id="planForm" autocomplete="off" novalidate hidden>
+        <label class="field-label" for="planPurposeInput">存钱目的</label>
+        <input id="planPurposeInput" name="purpose" type="text" maxlength="30" class="text-input" placeholder="比如：换一台新电脑、旅行基金">
+        <label class="field-label" for="planTargetInput">目标金额</label>
+        <div class="amount-field">
+          <span class="amount-symbol" aria-hidden="true">¥</span>
+          <input id="planTargetInput" name="target" type="number" inputmode="decimal" step="0.01" min="0.01" placeholder="0.00" aria-label="目标金额">
+        </div>
+        <div class="plan-form-actions">
+          <button type="submit" class="btn-primary" id="planSaveBtn">保存计划</button>
+          <button type="button" class="btn-ghost" id="planCancelBtn">取消</button>
+        </div>
+      </form>
     </section>
 
     <section class="card transfer-card" id="transferCard" aria-label="转账待办" hidden>
@@ -1827,7 +1909,7 @@
       <div class="setting-row">
         <div>
           <div class="setting-title">存储方式</div>
-          <div class="setting-sub">本机保存 · 页面 v21 · 清理数据前请先导出备份</div>
+          <div class="setting-sub">本机保存 · 页面 v22 · 清理数据前请先导出备份</div>
         </div>
       </div>
     </section>
@@ -1859,7 +1941,7 @@
 <div class="modal-backdrop" id="updateModal" hidden>
   <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="updateModalTitle">
     <span class="modal-badge">更新完成</span>
-    <h3 id="updateModalTitle">已更新到页面 v21</h3>
+    <h3 id="updateModalTitle">已更新到页面 v22</h3>
     <p class="modal-sub" id="updateModalSub">本次更新内容</p>
     <div id="updateModalBody"></div>
     <button id="updateModalOk" type="button" class="btn-primary">知道了</button>
