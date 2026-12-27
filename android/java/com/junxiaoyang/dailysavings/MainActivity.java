@@ -180,7 +180,9 @@ public class MainActivity extends Activity {
     /** 页面「检查更新」按钮调用；manual=true 时无论有无更新都回提示。 */
     void checkUpdate(final boolean manual) {
         try {
-            String json = fetchText(REPO_API + "update.json?ref=main", RAW_FALLBACK + "update.json");
+            String bust = "&t=" + System.currentTimeMillis();
+            String json = fetchText(REPO_API + "update.json?ref=main" + bust,
+                    RAW_FALLBACK + "update.json?t=" + System.currentTimeMillis());
             if (json == null) {
                 if (manual) notifyPage("检查更新失败：连不上 GitHub（可稍后重试）", false);
                 return;
@@ -239,8 +241,9 @@ public class MainActivity extends Activity {
             return false;
         }
         for (String name : WWW_FILES) {
-            String text = fetchText(REPO_API + "android/www/" + name + "?ref=main",
-                    RAW_FALLBACK + "android/www/" + name);
+            String bust = "&t=" + System.currentTimeMillis();
+            String text = fetchText(REPO_API + "android/www/" + name + "?ref=main" + bust,
+                    RAW_FALLBACK + "android/www/" + name + "?t=" + System.currentTimeMillis());
             if (text == null || text.length() < 200) {
                 return false;
             }
