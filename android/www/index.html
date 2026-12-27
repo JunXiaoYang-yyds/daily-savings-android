@@ -206,6 +206,7 @@
   .btn-ghost:hover{ border-color:#bfb49c; color:var(--ink); }
   .backup-row{ display:flex; gap:8px; margin-top:12px; }
   .backup-row .btn-ghost.half{ flex:1 1 0; width:auto; margin-top:0; }
+  .update-note{ margin:9px 2px 0; font-size:11px; line-height:1.6; color:var(--muted); letter-spacing:.02em; }
   .loading{ padding:4px 2px 6px; }
   .sk{ display:flex; align-items:center; gap:14px; padding:13px 2px; }
   .sk i{
@@ -346,6 +347,7 @@
         <button id="checkUpdateBtn" type="button" class="btn-ghost half">检查更新</button>
         <button id="installApkBtn" type="button" class="btn-ghost half" hidden>更新</button>
       </div>
+      <p class="update-note" id="updateNote" hidden>启动 App 时会自动检查，只有版本变新才下载；不用每天点。</p>
     </section>
   </main>
 
