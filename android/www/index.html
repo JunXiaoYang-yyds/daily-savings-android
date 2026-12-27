@@ -575,6 +575,480 @@
     --shadow:0 8px 0 -2px #cdeefa, 0 16px 24px -20px rgba(18,110,150,.4);
     --hero-border:2px solid rgba(255,255,255,.55);
   }
+  /* ---------- 动态主题：极光流 ---------- */
+  :root[data-theme="aurora"]{
+    --bg:#071a24;
+    --page-bg:
+      radial-gradient(46% 32% at 8% 4%, rgba(62,240,176,.30), transparent 70%),
+      radial-gradient(40% 30% at 94% 10%, rgba(70,214,255,.26), transparent 70%),
+      radial-gradient(50% 36% at 50% 100%, rgba(139,123,255,.24), transparent 70%),
+      linear-gradient(180deg,#06151f 0%,#08202c 55%,#0a2433 100%);
+    --page-bg-size:200% 200%;
+    --surface:#0d2a36;
+    --ink:#e8fbf5;
+    --muted:#86aaa5;
+    --line:rgba(110,240,210,.22);
+    --soft:#103642;
+    --green:#2fdcae;
+    --green-2:#5ff0c8;
+    --green-ink:#04241c;
+    --gold:#ffd166;
+    --gold-light:#ffe08f;
+    --gold-deep:#b58a2a;
+    --red:#ff7a8a;
+    --red-deep:#d44a63;
+    --red-soft:rgba(255,122,138,.16);
+    --chip-bg:rgba(62,240,176,.14);
+    --chip-ink:#8df7d6;
+    --gold-chip-bg:rgba(255,209,102,.16);
+    --gold-chip-border:rgba(255,209,102,.4);
+    --hint:#6f9997;
+    --ph:#4f7a78;
+    --ph-amount:#3f6665;
+    --amount-sym:#6e9c99;
+    --filter-ink:#9bd8cd;
+    --chip-ink-2:#8fd3c8;
+    --btn-soft-ink:#8df7d6;
+    --btn-ghost-ink:#9bd8cd;
+    --btn-ghost-border:rgba(120,240,210,.3);
+    --switch-off:#21464e;
+    --nav-bg:rgba(9,32,42,.94);
+    --nav-ink:#6f9997;
+    --nav-active-bg:rgba(62,240,176,.16);
+    --nav-shadow:rgba(0,0,0,.85);
+    --toast-bg:rgba(8,46,40,.96);
+    --toast-shadow:rgba(0,0,0,.8);
+    --modal-bg:#0e2a36;
+    --modal-ink:#c8f7e8;
+    --modal-text:#b6d9d3;
+    --modal-sub:#7ca5a2;
+    --modal-mask:rgba(2,12,18,.7);
+    --modal-badge-bg:linear-gradient(180deg,#1a4a4a,#123a3c);
+    --modal-badge-ink:#8df7d6;
+    --hero-grad:
+      radial-gradient(60% 90% at 8% 0%, rgba(62,240,176,.55), transparent 62%),
+      radial-gradient(55% 80% at 92% 12%, rgba(70,214,255,.5), transparent 62%),
+      radial-gradient(60% 80% at 58% 110%, rgba(139,123,255,.5), transparent 62%),
+      linear-gradient(140deg,#0b3a44 0%,#082633 60%,#061d29 100%);
+    --hero-shadow:0 18px 34px -26px rgba(0,0,0,.9);
+    --hero-ink:#f0fffb;
+    --hero-muted:rgba(240,255,251,.78);
+    --hero-faint:rgba(240,255,251,.5);
+    --hero-line:rgba(255,255,255,.16);
+    --hero-chip-bg:rgba(255,255,255,.1);
+    --hero-chip-border:rgba(255,255,255,.2);
+    --hero-done-bg:rgba(255,230,160,.2);
+    --hero-done-border:rgba(255,224,143,.5);
+    --hero-done-ink:#ffe9ad;
+    --hero-accent:#ffe08f;
+    --hero-accent-bg:rgba(255,209,102,.18);
+    --heat-in:linear-gradient(180deg,#b6ffe6,#3ee0ae 60%,#1fa882);
+    --heat-out:linear-gradient(180deg,#ffb1b8,#ff7a8a 60%,#d4516b);
+    --heat-empty:rgba(255,255,255,.1);
+    --btn-grad:linear-gradient(180deg,#3fe3b8,#1c9d7e);
+    --btn-out-grad:linear-gradient(180deg,#f07a8a,#c84560);
+    --btn-shadow:rgba(10,60,50,.9);
+    --btn-out-shadow:rgba(90,20,30,.9);
+    --bar-in:linear-gradient(180deg,#a8ffdf,#2fdcae);
+    --bar-out:linear-gradient(180deg,#ffb1b8,#ee6478);
+    --grid-line:rgba(255,255,255,.08);
+    --zero-bar:#123640;
+    --scroll-thumb:#2a5d63;
+    --brand-mark-bg:linear-gradient(135deg,#2fdcae,#4f8cff,#8b7bff,#2fdcae);
+    --brand-mark-ink:#052024;
+    --empty-coin-bg:linear-gradient(160deg,#12414a,#0c2f38);
+    --empty-coin-ink:#5ff0c8;
+    --sk-grad:linear-gradient(90deg,#123540 25%,#1a4753 37%,#123540 63%);
+    --border-w:1px;
+    --border-style:solid;
+    --theme-border-w:1.5px;
+    --radius:22px;
+    --radius-hero:26px;
+    --radius-sm:16px;
+    --radius-btn:14px;
+    --radius-input:14px;
+    --radius-inner:12px;
+    --radius-tag:999px;
+    --radius-mark:12px;
+    --shadow:0 6px 22px -16px rgba(0,0,0,.6);
+    --hero-border:1px solid rgba(120,240,210,.2);
+  }
+  /* ---------- 动态主题：星夜 ---------- */
+  :root[data-theme="starry"]{
+    --bg:#070b1c;
+    --page-bg:
+      radial-gradient(58% 42% at 80% 4%, rgba(124,140,255,.28), transparent 70%),
+      radial-gradient(46% 34% at 6% 90%, rgba(255,180,120,.12), transparent 70%),
+      linear-gradient(180deg,#070b1c 0%,#0d1330 50%,#171c40 100%);
+    --page-bg-size:auto;
+    --surface:#121a3c;
+    --ink:#e9edff;
+    --muted:#8a95c4;
+    --line:#2a3468;
+    --soft:#182148;
+    --green:#8f9dff;
+    --green-2:#aab5ff;
+    --green-ink:#0b1030;
+    --gold:#ffd166;
+    --gold-light:#ffe08f;
+    --gold-deep:#b58a2a;
+    --red:#ff7a8a;
+    --red-deep:#d44a63;
+    --red-soft:rgba(255,122,138,.16);
+    --chip-bg:rgba(124,140,255,.18);
+    --chip-ink:#b9c3ff;
+    --gold-chip-bg:rgba(255,209,102,.16);
+    --gold-chip-border:rgba(255,209,102,.4);
+    --hint:#6a75a6;
+    --ph:#4c578a;
+    --ph-amount:#3d4777;
+    --amount-sym:#7280b8;
+    --filter-ink:#aab4e8;
+    --chip-ink-2:#a3aede;
+    --btn-soft-ink:#b9c3ff;
+    --btn-ghost-ink:#aab4e8;
+    --btn-ghost-border:rgba(160,175,255,.3);
+    --switch-off:#25305e;
+    --nav-bg:rgba(15,21,52,.95);
+    --nav-ink:#6a75a6;
+    --nav-active-bg:rgba(124,140,255,.2);
+    --nav-shadow:rgba(0,0,0,.85);
+    --toast-bg:rgba(30,38,86,.96);
+    --toast-shadow:rgba(0,0,0,.8);
+    --modal-bg:#141b3f;
+    --modal-ink:#dfe5ff;
+    --modal-text:#b9c2ea;
+    --modal-sub:#828dc0;
+    --modal-mask:rgba(4,7,20,.75);
+    --modal-badge-bg:linear-gradient(180deg,#2a3368,#1d2550);
+    --modal-badge-ink:#ffe08f;
+    --hero-grad:
+      radial-gradient(circle at 84% 20%, rgba(255,233,168,.95) 0 14px, rgba(255,233,168,.28) 15px 28px, transparent 29px),
+      radial-gradient(circle at 18% 76%, rgba(255,255,255,.22) 0 2px, transparent 2.8px),
+      radial-gradient(circle at 62% 34%, rgba(255,255,255,.18) 0 1.6px, transparent 2.4px),
+      radial-gradient(circle at 34% 22%, rgba(255,255,255,.16) 0 1.4px, transparent 2.2px),
+      linear-gradient(145deg,#2a2f6e 0%,#1a2254 55%,#10163a 100%);
+    --hero-shadow:0 18px 34px -24px rgba(0,0,0,.85);
+    --hero-ink:#f2f5ff;
+    --hero-muted:rgba(242,245,255,.78);
+    --hero-faint:rgba(242,245,255,.5);
+    --hero-line:rgba(255,255,255,.14);
+    --hero-chip-bg:rgba(255,255,255,.1);
+    --hero-chip-border:rgba(255,255,255,.2);
+    --hero-done-bg:rgba(255,230,160,.2);
+    --hero-done-border:rgba(255,224,143,.5);
+    --hero-done-ink:#ffe9ad;
+    --hero-accent:#ffe08f;
+    --hero-accent-bg:rgba(255,209,102,.18);
+    --heat-in:linear-gradient(180deg,#ffe9ad,#ffd166 60%,#e9a82e);
+    --heat-out:linear-gradient(180deg,#ffb1b8,#ff7a8a 60%,#d4516b);
+    --heat-empty:rgba(255,255,255,.12);
+    --btn-grad:linear-gradient(180deg,#8f9dff,#5d6be8);
+    --btn-out-grad:linear-gradient(180deg,#f07a8a,#c84560);
+    --btn-shadow:rgba(10,15,50,.9);
+    --btn-out-shadow:rgba(90,20,30,.9);
+    --bar-in:linear-gradient(180deg,#ffe08f,#f0b23c);
+    --bar-out:linear-gradient(180deg,#ffb1b8,#ee6478);
+    --grid-line:rgba(255,255,255,.08);
+    --zero-bar:#1b2450;
+    --scroll-thumb:#34407a;
+    --brand-mark-bg:linear-gradient(150deg,#3a44a0,#131b3f);
+    --brand-mark-ink:#ffe08f;
+    --empty-coin-bg:linear-gradient(160deg,#222b60,#161d47);
+    --empty-coin-ink:#8f9cff;
+    --sk-grad:linear-gradient(90deg,#1a2250 25%,#242d62 37%,#1a2250 63%);
+    --border-w:1px;
+    --border-style:solid;
+    --theme-border-w:1.5px;
+    --radius:22px;
+    --radius-hero:26px;
+    --radius-sm:16px;
+    --radius-btn:14px;
+    --radius-input:14px;
+    --radius-inner:12px;
+    --radius-tag:999px;
+    --radius-mark:12px;
+    --shadow:0 6px 22px -14px rgba(0,0,0,.65);
+    --hero-border:1px solid rgba(160,175,255,.2);
+  }
+  /* ---------- 动态主题：霓虹 ---------- */
+  :root[data-theme="neon"]{
+    --bg:#0b0b12;
+    --page-bg:
+      radial-gradient(48% 34% at 6% 0%, rgba(255,79,163,.22), transparent 70%),
+      radial-gradient(46% 34% at 96% 8%, rgba(53,230,255,.2), transparent 70%),
+      linear-gradient(rgba(53,230,255,.07) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,79,163,.07) 1px, transparent 1px);
+    --page-bg-size:auto, auto, 28px 28px, 28px 28px;
+    --surface:#12121e;
+    --ink:#f2f4ff;
+    --muted:#8a8aa8;
+    --line:rgba(53,230,255,.28);
+    --soft:#17172a;
+    --green:#35e6ff;
+    --green-2:#6cf0ff;
+    --green-ink:#041a22;
+    --gold:#ff4fa3;
+    --gold-light:#ff8cc4;
+    --gold-deep:#b02c6e;
+    --red:#ff4f8b;
+    --red-deep:#d12d68;
+    --red-soft:rgba(255,79,139,.15);
+    --chip-bg:rgba(53,230,255,.12);
+    --chip-ink:#7ceeff;
+    --gold-chip-bg:rgba(255,79,163,.16);
+    --gold-chip-border:rgba(255,79,163,.45);
+    --hint:#62628a;
+    --ph:#4a4a70;
+    --ph-amount:#3c3c60;
+    --amount-sym:#7070a0;
+    --filter-ink:#9beaf5;
+    --chip-ink-2:#8fe3ef;
+    --btn-soft-ink:#7ceeff;
+    --btn-ghost-ink:#9beaf5;
+    --btn-ghost-border:rgba(53,230,255,.35);
+    --switch-off:#242440;
+    --nav-bg:rgba(12,12,22,.95);
+    --nav-ink:#62628a;
+    --nav-active-bg:rgba(53,230,255,.14);
+    --nav-shadow:rgba(0,0,0,.9);
+    --toast-bg:rgba(20,20,40,.97);
+    --toast-shadow:rgba(0,0,0,.85);
+    --modal-bg:#13131f;
+    --modal-ink:#e8fbff;
+    --modal-text:#b9c9d6;
+    --modal-sub:#7e8fa0;
+    --modal-mask:rgba(3,3,8,.78);
+    --modal-badge-bg:linear-gradient(180deg,#2a1840,#1a1030);
+    --modal-badge-ink:#ff8cc4;
+    --hero-grad:
+      radial-gradient(60% 90% at 0% 0%, rgba(255,79,163,.45), transparent 60%),
+      radial-gradient(55% 85% at 100% 100%, rgba(53,230,255,.42), transparent 60%),
+      linear-gradient(150deg,#1a1030 0%,#0f0f20 60%,#0b0b16 100%);
+    --hero-shadow:0 0 22px -8px rgba(53,230,255,.5), 0 18px 34px -26px rgba(0,0,0,.9);
+    --hero-ink:#f4fbff;
+    --hero-muted:rgba(244,251,255,.76);
+    --hero-faint:rgba(244,251,255,.48);
+    --hero-line:rgba(255,255,255,.12);
+    --hero-chip-bg:rgba(53,230,255,.12);
+    --hero-chip-border:rgba(53,230,255,.4);
+    --hero-done-bg:rgba(255,79,163,.2);
+    --hero-done-border:rgba(255,79,163,.6);
+    --hero-done-ink:#ffb3d8;
+    --hero-accent:#7ceeff;
+    --hero-accent-bg:rgba(53,230,255,.16);
+    --heat-in:linear-gradient(180deg,#9ff4ff,#35d6ef 60%,#1a9fbd);
+    --heat-out:linear-gradient(180deg,#ff9cc6,#ff4f8b 60%,#c42a64);
+    --heat-empty:rgba(255,255,255,.08);
+    --btn-grad:linear-gradient(180deg,#4fe9ff,#18a8d0);
+    --btn-out-grad:linear-gradient(180deg,#ff6fa8,#d93a7e);
+    --btn-shadow:rgba(10,130,160,.85);
+    --btn-out-shadow:rgba(140,30,70,.85);
+    --bar-in:linear-gradient(180deg,#9ff4ff,#35d6ef);
+    --bar-out:linear-gradient(180deg,#ff9cc6,#ff4f8b);
+    --grid-line:rgba(255,255,255,.07);
+    --zero-bar:#1c1c30;
+    --scroll-thumb:#333355;
+    --brand-mark-bg:linear-gradient(140deg,#35e6ff,#a855f7,#ff4fa3,#35e6ff);
+    --brand-mark-ink:#06121a;
+    --empty-coin-bg:linear-gradient(160deg,#1f2038,#151528);
+    --empty-coin-ink:#35e6ff;
+    --sk-grad:linear-gradient(90deg,#1a1a2c 25%,#24243c 37%,#1a1a2c 63%);
+    --border-w:1px;
+    --border-style:solid;
+    --theme-border-w:1.5px;
+    --radius:18px;
+    --radius-hero:22px;
+    --radius-sm:14px;
+    --radius-btn:12px;
+    --radius-input:12px;
+    --radius-inner:10px;
+    --radius-tag:999px;
+    --radius-mark:12px;
+    --shadow:0 0 0 1px rgba(53,230,255,.06), 0 8px 24px -18px rgba(0,0,0,.95);
+    --hero-border:1.5px solid rgba(53,230,255,.45);
+  }
+  /* ---------- 动态主题：彩虹 ---------- */
+  :root[data-theme="rainbow"]{
+    --bg:#fff7fb;
+    --page-bg:
+      radial-gradient(40% 26% at 6% 2%, rgba(255,107,157,.24), transparent 70%),
+      radial-gradient(38% 24% at 94% 8%, rgba(79,195,247,.24), transparent 70%),
+      radial-gradient(42% 28% at 50% 100%, rgba(155,123,255,.2), transparent 70%),
+      linear-gradient(180deg,#fff7fb 0%,#fdf2fa 100%);
+    --page-bg-size:200% 200%;
+    --surface:#ffffff;
+    --ink:#33243f;
+    --muted:#9a83a8;
+    --line:#f1dcef;
+    --soft:#fff3fa;
+    --green:#e8509a;
+    --green-2:#ff6bab;
+    --green-ink:#ffffff;
+    --gold:#ffb84d;
+    --gold-light:#ffd58a;
+    --gold-deep:#a86214;
+    --red:#ff6b7a;
+    --red-deep:#d14258;
+    --red-soft:#ffe6ea;
+    --chip-bg:#ffe9f4;
+    --chip-ink:#c23c82;
+    --gold-chip-bg:#fff3d6;
+    --gold-chip-border:#ffd98f;
+    --hint:#c3aecf;
+    --ph:#dcc4dd;
+    --ph-amount:#f0dcea;
+    --amount-sym:#cfa9c9;
+    --filter-ink:#8a4d78;
+    --chip-ink-2:#a4568a;
+    --btn-soft-ink:#c23c82;
+    --btn-ghost-ink:#b44e84;
+    --btn-ghost-border:#ffc4dd;
+    --switch-off:#f7d6e6;
+    --nav-bg:rgba(255,255,255,.95);
+    --nav-ink:#b18ba8;
+    --nav-active-bg:#ffe6f3;
+    --nav-shadow:rgba(200,100,160,.35);
+    --toast-bg:rgba(190,60,130,.96);
+    --toast-shadow:rgba(150,40,100,.9);
+    --modal-bg:#fffafd;
+    --modal-ink:#7a2560;
+    --modal-text:#5a3752;
+    --modal-sub:#b088a6;
+    --modal-mask:rgba(120,60,110,.45);
+    --modal-badge-bg:linear-gradient(180deg,#ffe6a1,#ffb0d0);
+    --modal-badge-ink:#a1336e;
+    --hero-grad:linear-gradient(90deg,#e8437a 0%,#f28c28 18%,#d9a400 36%,#25a86a 54%,#2b8fd0 72%,#7b5cf0 88%,#e8437a 100%);
+    --hero-shadow:0 14px 30px -22px rgba(150,60,140,.6);
+    --hero-ink:#ffffff;
+    --hero-muted:rgba(255,255,255,.88);
+    --hero-faint:rgba(255,255,255,.62);
+    --hero-line:rgba(255,255,255,.3);
+    --hero-chip-bg:rgba(255,255,255,.24);
+    --hero-chip-border:rgba(255,255,255,.5);
+    --hero-done-bg:rgba(255,255,255,.32);
+    --hero-done-border:rgba(255,255,255,.72);
+    --hero-done-ink:#ffffff;
+    --hero-accent:#fff8d0;
+    --hero-accent-bg:rgba(255,255,255,.26);
+    --heat-in:linear-gradient(180deg,#ffe08f,#ffb84d 60%,#f08c20);
+    --heat-out:linear-gradient(180deg,#ffb0bf,#ff6b7a 60%,#d8485e);
+    --heat-empty:rgba(255,255,255,.35);
+    --btn-grad:linear-gradient(180deg,#ff6bab,#e8509a);
+    --btn-out-grad:linear-gradient(180deg,#ff8290,#e85a6c);
+    --btn-shadow:rgba(200,60,130,.7);
+    --btn-out-shadow:rgba(190,60,80,.7);
+    --bar-in:linear-gradient(180deg,#ffe08f,#ffb84d);
+    --bar-out:linear-gradient(180deg,#ffb0bf,#f26a80);
+    --grid-line:#f7e3f1;
+    --zero-bar:#fbe8f3;
+    --scroll-thumb:#f0c4dd;
+    --brand-mark-bg:linear-gradient(120deg,#e8437a,#f28c28,#d9a400,#25a86a,#2b8fd0,#7b5cf0,#e8437a);
+    --brand-mark-ink:#2a1436;
+    --empty-coin-bg:linear-gradient(160deg,#fff0f7,#ffe0ef);
+    --empty-coin-ink:#c23c82;
+    --sk-grad:linear-gradient(90deg,#ffe9f4 25%,#fff6fa 37%,#ffe9f4 63%);
+    --border-w:1.5px;
+    --border-style:solid;
+    --theme-border-w:2px;
+    --radius:24px;
+    --radius-hero:28px;
+    --radius-sm:18px;
+    --radius-btn:14px;
+    --radius-input:16px;
+    --radius-inner:14px;
+    --radius-tag:999px;
+    --radius-mark:14px;
+    --shadow:0 8px 22px -16px rgba(200,90,150,.5);
+    --hero-border:2px solid rgba(255,255,255,.5);
+  }
+  /* ---------- 动态主题动效 ---------- */
+  @keyframes dsDrift{ 0%{ background-position:0% 0%; } 100%{ background-position:100% 100%; } }
+  @keyframes dsSlide{ 0%{ background-position:0% 50%; } 100%{ background-position:100% 50%; } }
+  @keyframes dsStarDrift{ 0%{ background-position:0 0; } 100%{ background-position:0 600px; } }
+  @keyframes dsTwinkle{ 0%{ opacity:.55; } 100%{ opacity:1; } }
+  @keyframes dsShoot{
+    0%, 64%{ opacity:0; transform:translate(0,0) rotate(22deg); }
+    70%{ opacity:1; }
+    84%{ opacity:0; transform:translate(120vw, 46vh) rotate(22deg); }
+    100%{ opacity:0; transform:translate(120vw, 46vh) rotate(22deg); }
+  }
+  @keyframes dsGrid{
+    0%{ background-position:0% 0%, 0% 0%, 0 0, 0 0; }
+    100%{ background-position:0% 0%, 0% 0%, 28px 28px, 28px 28px; }
+  }
+  @keyframes dsNeonPulse{
+    0%{ box-shadow:0 0 0 1px rgba(53,230,255,.22), 0 0 24px -8px rgba(53,230,255,.45), 0 18px 34px -26px rgba(0,0,0,.9); }
+    100%{ box-shadow:0 0 0 1px rgba(255,79,163,.42), 0 0 32px -4px rgba(255,79,163,.62), 0 18px 34px -26px rgba(0,0,0,.9); }
+  }
+
+  /* 极光流：背景极光漂移、Hero 光带流动、标志流光 */
+  :root[data-theme="aurora"] body{ animation:dsDrift 20s ease-in-out infinite alternate; }
+  :root[data-theme="aurora"] .hero{ background-size:200% 200%; animation:dsDrift 14s ease-in-out infinite alternate; }
+  :root[data-theme="aurora"] .brand-mark{ background-size:300% 300%; animation:dsDrift 9s ease-in-out infinite alternate; }
+
+  /* 星夜：星点下落闪烁 + 流星划过 + Hero 光晕漂移 */
+  :root[data-theme="starry"] .app{ position:relative; z-index:1; }
+  :root[data-theme="starry"] body::before{
+    content:""; position:fixed; top:0; right:0; bottom:0; left:0; z-index:0; pointer-events:none;
+    background-image:
+      radial-gradient(circle at 14% 18%, rgba(255,255,255,.95) 0 1.1px, transparent 1.8px),
+      radial-gradient(circle at 72% 8%, rgba(255,236,178,.95) 0 1.3px, transparent 2px),
+      radial-gradient(circle at 42% 34%, rgba(190,205,255,.85) 0 1px, transparent 1.6px),
+      radial-gradient(circle at 86% 48%, rgba(255,255,255,.85) 0 1.1px, transparent 1.7px),
+      radial-gradient(circle at 24% 62%, rgba(255,236,178,.85) 0 1.4px, transparent 2.1px),
+      radial-gradient(circle at 60% 74%, rgba(255,255,255,.8) 0 1px, transparent 1.6px),
+      radial-gradient(circle at 8% 86%, rgba(190,205,255,.8) 0 1.2px, transparent 1.8px),
+      radial-gradient(circle at 92% 92%, rgba(255,255,255,.85) 0 1px, transparent 1.6px);
+    background-size:600px 600px;
+    animation:dsStarDrift 90s linear infinite, dsTwinkle 4.2s ease-in-out infinite alternate;
+  }
+  :root[data-theme="starry"] body::after{
+    content:""; position:fixed; z-index:0; pointer-events:none;
+    top:5%; left:-8%; width:130px; height:2px; border-radius:2px;
+    background:linear-gradient(90deg, rgba(255,255,255,0), #ffffff 72%, rgba(255,240,200,.9));
+    box-shadow:0 0 10px rgba(255,255,255,.65);
+    opacity:0; transform:rotate(22deg); transform-origin:left center;
+    animation:dsShoot 9s ease-in infinite;
+  }
+  :root[data-theme="starry"] .hero{ background-size:140% 140%; animation:dsDrift 16s ease-in-out infinite alternate; }
+  :root[data-theme="starry"] .hero-total{ text-shadow:0 2px 14px rgba(140,160,255,.35); }
+
+  /* 霓虹：网格流动、Hero 霓虹呼吸、标题与按钮流光 */
+  :root[data-theme="neon"] body{ animation:dsGrid 12s linear infinite; }
+  :root[data-theme="neon"] .hero{ animation:dsNeonPulse 4.6s ease-in-out infinite alternate; }
+  :root[data-theme="neon"] .hero-total{ text-shadow:0 0 18px rgba(53,230,255,.55), 0 0 4px rgba(255,255,255,.4); }
+  :root[data-theme="neon"] .brand-mark{ background-size:300% 300%; animation:dsSlide 7s linear infinite; }
+  :root[data-theme="neon"] .brand-text h1{
+    background:linear-gradient(90deg,#35e6ff,#a855f7,#ff4fa3,#35e6ff); background-size:300% 100%;
+    -webkit-background-clip:text; background-clip:text; color:transparent; -webkit-text-fill-color:transparent;
+    animation:dsSlide 6s linear infinite;
+  }
+  :root[data-theme="neon"] .btn-primary:not(.is-out){
+    background:linear-gradient(90deg,#4fe9ff,#8f7bff,#ff6fb8,#4fe9ff); background-size:300% 100%;
+    animation:dsSlide 6s linear infinite;
+  }
+
+  /* 彩虹：背景光晕漂移、Hero 彩虹流动、标志与标题流光 */
+  :root[data-theme="rainbow"] body{ animation:dsDrift 18s ease-in-out infinite alternate; }
+  :root[data-theme="rainbow"] .hero{ background-size:300% 100%; animation:dsSlide 9s linear infinite; }
+  :root[data-theme="rainbow"] .hero-total{ text-shadow:0 2px 10px rgba(70,24,70,.4); }
+  :root[data-theme="rainbow"] .brand-mark{ background-size:300% 300%; animation:dsSlide 10s linear infinite; }
+  :root[data-theme="rainbow"] .brand-text h1{
+    background:linear-gradient(90deg,#e8437a,#f08c28,#d9a400,#25a86a,#2b8fd0,#7b5cf0,#e8437a); background-size:300% 100%;
+    -webkit-background-clip:text; background-clip:text; color:transparent; -webkit-text-fill-color:transparent;
+    animation:dsSlide 8s linear infinite;
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    :root[data-theme] body,
+    :root[data-theme] body::before,
+    :root[data-theme] body::after,
+    :root[data-theme] .hero,
+    :root[data-theme] .brand-mark,
+    :root[data-theme] .brand-text h1,
+    :root[data-theme] .btn-primary{ animation:none !important; }
+  }
   *{ box-sizing:border-box; }
   html,body{ margin:0; padding:0; }
   body{
@@ -872,6 +1346,10 @@
   .dot-candy{ background:linear-gradient(145deg,#ff9ec4,#e64b90); --dot-accent:#fff3d1; }
   .dot-comic{ background:linear-gradient(145deg,#ffe066,#ffb703); --dot-accent:#151515; }
   .dot-bubble{ background:linear-gradient(145deg,#3fc8f2,#0a78ac); --dot-accent:#fff6cf; }
+  .dot-aurora{ background:linear-gradient(145deg,#0e3b3f,#071a24); --dot-accent:#7ff5cf; }
+  .dot-starry{ background:linear-gradient(145deg,#2a3380,#070b1c); --dot-accent:#ffe9a8; }
+  .dot-neon{ background:linear-gradient(145deg,#35e6ff 0%,#a855f7 52%,#ff4fa3 100%); --dot-accent:#0b0b12; }
+  .dot-rainbow{ background:linear-gradient(145deg,#ff6b9d,#ffb84d 35%,#5be0a0 65%,#4fc3f7 85%,#9b7bff); --dot-accent:#ffffff; }
   .theme-name{ display:block; font-size:13px; font-weight:700; line-height:1.2; }
   .theme-sub{ display:block; margin-top:2px; font-size:10.5px; color:var(--muted); }
   .theme-custom{ display:flex; align-items:center; gap:8px; margin-top:12px; padding-top:12px; border-top:var(--border-w) var(--border-style) var(--line); }
@@ -1110,6 +1588,22 @@
           <span class="theme-dot dot-bubble" aria-hidden="true"></span>
           <span><span class="theme-name">泡泡海洋</span><span class="theme-sub">泡泡 · 虚线大圆角</span></span>
         </button>
+        <button type="button" class="theme-card" data-theme="aurora" aria-pressed="false">
+          <span class="theme-dot dot-aurora" aria-hidden="true"></span>
+          <span><span class="theme-name">极光流</span><span class="theme-sub">极光 · 流动光带</span></span>
+        </button>
+        <button type="button" class="theme-card" data-theme="starry" aria-pressed="false">
+          <span class="theme-dot dot-starry" aria-hidden="true"></span>
+          <span><span class="theme-name">星夜</span><span class="theme-sub">流星 · 闪烁星空</span></span>
+        </button>
+        <button type="button" class="theme-card" data-theme="neon" aria-pressed="false">
+          <span class="theme-dot dot-neon" aria-hidden="true"></span>
+          <span><span class="theme-name">霓虹</span><span class="theme-sub">闪电 · 赛博律动</span></span>
+        </button>
+        <button type="button" class="theme-card" data-theme="rainbow" aria-pressed="false">
+          <span class="theme-dot dot-rainbow" aria-hidden="true"></span>
+          <span><span class="theme-name">彩虹</span><span class="theme-sub">彩虹 · 流光溢彩</span></span>
+        </button>
       </div>
       <div class="theme-custom">
         <label for="themeColor">自定义主色</label>
@@ -1117,7 +1611,7 @@
         <button id="applyThemeColorBtn" type="button" class="btn-soft">应用</button>
         <button id="resetThemeBtn" type="button" class="btn-soft">恢复默认</button>
       </div>
-      <p class="form-tip">主题会自动记住；切换预设会同时更换应用内标志、界面配色与方框形状，桌面图标会在离开 App 后自动切换（Android 1.0.8 及以上）。后三套为卡通风格（波点、粗框、虚线）。自定义主色只改界面配色。</p>
+      <p class="form-tip">主题会自动记住；切换预设会同时更换应用内标志、界面配色与方框形状；桌面图标会在离开 App 后自动切换（Android 1.0.8 及以上）。四套动态主题（极光流、星夜、霓虹、彩虹）自带流动与闪烁动效，只改界面、桌面图标保持不变；三套卡通主题带波点、粗框与虚线。自定义主色只改界面配色。</p>
     </section>
 
     <section class="card" aria-label="提醒设置">
@@ -1179,7 +1673,7 @@
       <div class="setting-row">
         <div>
           <div class="setting-title">存储方式</div>
-          <div class="setting-sub">本机保存 · 页面 v15 · 清理数据前请先导出备份</div>
+          <div class="setting-sub">本机保存 · 页面 v16 · 清理数据前请先导出备份</div>
         </div>
       </div>
     </section>
@@ -1211,7 +1705,7 @@
 <div class="modal-backdrop" id="updateModal" hidden>
   <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="updateModalTitle">
     <span class="modal-badge">更新完成</span>
-    <h3 id="updateModalTitle">已更新到页面 v15</h3>
+    <h3 id="updateModalTitle">已更新到页面 v16</h3>
     <p class="modal-sub" id="updateModalSub">本次更新内容</p>
     <div id="updateModalBody"></div>
     <button id="updateModalOk" type="button" class="btn-primary">知道了</button>
