@@ -4,7 +4,7 @@
 
 ## 下载安装
 
-在手机浏览器打开本仓库的 Releases 页面，下载最新 `.apk` 安装即可（首次安装需允许「安装未知来源应用」）。装好 v1.0.2 之后，一般不再需要手动下载 APK。
+在手机浏览器打开本仓库的 Releases 页面，下载最新 `.apk` 安装即可（首次安装需允许「安装未知来源应用」）。装好 v1.0.3 之后，一般不再需要手动下载 APK。
 
 - 包名：`com.junxiaoyang.dailysavings`
 - 最低系统：Android 7.0（API 24）
@@ -23,7 +23,7 @@
 - 导入备份：调用系统文件选择器，按天合并（同一天取更新时间较新的一条）
 - 每日 21:00 本地通知提醒（重启手机后自动恢复）
 - 表单草稿自动保存，杀掉 App 再开还在
-- **应用内更新**：启动时静默检查，页面功能更新自动热更生效；壳层新版本在「存钱记录」卡片下方点「更新」一键下载安装
+- **应用内更新**：启动时静默检查，页面功能更新自动热更生效；更新完成后弹窗 + 通知栏总结本次改动内容；壳层新版本在「存钱记录」卡片下方点「更新」一键下载安装
 
 ## 目录结构
 
@@ -49,6 +49,7 @@ dist/                                 已构建 APK
 | `wwwVersion` | 页面版本。改大后 App 会把 `android/www/index.html`、`app.js` 下载到本机并自动刷新；**改页面功能不用发新 APK** |
 | `apkVersionCode` | 壳版本。大于 App 内 `APK_VERSION_CODE` 时，页面出现「更新」按钮 |
 | `apkTag` / `apkAsset` | 新 APK 在 Release 里的 tag 与文件名，App 用系统下载器拉取并弹出安装界面 |
+| `notes` | 本次更新内容摘要（支持换行分条）。热更完成后 App 弹窗展示，并发一条系统通知栏通知（同一页面版本只通知一次） |
 
 - 更新源优先 `api.github.com`（contents API + raw 媒体类型），失败回退 `raw.githubusercontent.com`，请求带时间戳破 CDN 缓存。
 - 下载的新页面放在 `filesDir/www/`，`shouldInterceptRequest` 优先读它，来源仍是 `https://ds.local/`，localStorage 数据不变。
@@ -62,7 +63,7 @@ dist/                                 已构建 APK
 bash tools/build_apk.sh
 ```
 
-脚本会解码图标与密钥、编译资源与 Java、生成 dex、对齐并签名，产物输出到 `dist/每日存钱罐-1.0.0.apk`（仓库内放了一份改名为 `dist/daily-savings-1.0.0.apk` 的副本）。
+脚本会解码图标与密钥、编译资源与 Java、生成 dex、对齐并签名，产物输出到 `dist/每日存钱罐-1.0.3.apk`（仓库内放了一份改名为 `dist/daily-savings-1.0.3.apk` 的副本）。
 
 > 签名密钥与口令在 `signing/` 与脚本里，仅用于个人自用分发；不要拿去上架应用商店。
 
@@ -70,4 +71,4 @@ bash tools/build_apk.sh
 
 - 记录保存在 WebView 的 `localStorage`（key `daily-savings-records-v1`），卸载 App 会清空
 - 换手机 / 卸载前请先在 App 内「导出备份」，新设备装好后再「导入备份」
-- 纯本地存储，无任何网络请求（`usesCleartextTraffic` 未开启，页面通过本地拦截地址 `https://ds.local/` 提供）
+- 存钱数据纯本地，不上传；仅「检查更新」访问 GitHub（`usesCleartextTraffic` 未开启，页面通过本地拦截地址 `https://ds.local/` 提供）
