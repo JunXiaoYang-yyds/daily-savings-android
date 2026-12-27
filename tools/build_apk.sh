@@ -45,7 +45,7 @@ fi
   -R "$OUT/res.zip" --java "$OUT/gen" \
   -A "$ROOT/android/www" \
   --min-sdk-version 24 --target-sdk-version 34 \
-  --version-code 3 --version-name 1.0.2 --auto-add-overlay
+  --version-code 4 --version-name 1.0.3 --auto-add-overlay
 
 # 5) 编译 Java
 find "$ROOT/android/java" -name "*.java" > "$OUT/sources.txt"
@@ -73,6 +73,6 @@ PY
   --ks "$OUT/keystore/release.jks" --ks-key-alias dailysavings \
   --ks-pass pass:DailySavings2026 --key-pass pass:DailySavings2026 \
   --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true \
-  --out "$DIST/每日存钱罐-1.0.2.apk" "$OUT/app-aligned.apk"
+  --out "$DIST/每日存钱罐-1.0.3.apk" "$OUT/app-aligned.apk"
 
-echo "OK -> $DIST/每日存钱罐-1.0.2.apk"
+echo "OK -> $DIST/每日存钱罐-1.0.3.apk"
