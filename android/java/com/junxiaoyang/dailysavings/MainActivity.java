@@ -70,9 +70,9 @@ public class MainActivity extends Activity {
     private static final String CRASH_LOG = "last_crash.txt";
 
     /* ------------------------------ 应用内更新 ------------------------------ */
-    private static final int APK_VERSION_CODE = 7;
-    private static final String APK_VERSION_NAME = "1.0.6";
-    private static final int BUILTIN_WWW_VERSION = 12;
+    private static final int APK_VERSION_CODE = 8;
+    private static final String APK_VERSION_NAME = "1.0.7";
+    private static final int BUILTIN_WWW_VERSION = 14;
     private static final String UPDATE_PREFS = "daily_savings_update";
     private static final String KEY_WWW_VERSION = "www_version";
     private static final String KEY_NOTIFIED_WWW = "notified_www_version";
@@ -584,7 +584,7 @@ public class MainActivity extends Activity {
 
     /* ------------------------------ 主题桌面图标与系统栏 ------------------------------ */
 
-    private static final String[] ICON_THEMES = {"forest", "amber", "ocean", "night"};
+    private static final String[] ICON_THEMES = {"forest", "amber", "ocean", "night", "candy", "comic", "bubble"};
     private static final String ICON_PREFS = "daily_savings_icon";
     private static final String KEY_ICON_THEME = "icon_theme";
 
@@ -648,6 +648,15 @@ public class MainActivity extends Activity {
         }
         if ("night".equals(name)) {
             return "Night";
+        }
+        if ("candy".equals(name)) {
+            return "Candy";
+        }
+        if ("comic".equals(name)) {
+            return "Comic";
+        }
+        if ("bubble".equals(name)) {
+            return "Bubble";
         }
         return "Forest";
     }
