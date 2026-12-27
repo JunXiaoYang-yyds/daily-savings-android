@@ -70,9 +70,9 @@ public class MainActivity extends Activity {
     private static final String CRASH_LOG = "last_crash.txt";
 
     /* ------------------------------ 应用内更新 ------------------------------ */
-    private static final int APK_VERSION_CODE = 8;
-    private static final String APK_VERSION_NAME = "1.0.7";
-    private static final int BUILTIN_WWW_VERSION = 14;
+    private static final int APK_VERSION_CODE = 9;
+    private static final String APK_VERSION_NAME = "1.0.8";
+    private static final int BUILTIN_WWW_VERSION = 15;
     private static final String UPDATE_PREFS = "daily_savings_update";
     private static final String KEY_WWW_VERSION = "www_version";
     private static final String KEY_NOTIFIED_WWW = "notified_www_version";
@@ -111,9 +111,8 @@ public class MainActivity extends Activity {
 
     private void startApp() {
         try { setupWindow(); } catch (Throwable ignored) { }
-        try {
-            applyAppIcon(getSharedPreferences(ICON_PREFS, MODE_PRIVATE).getString(KEY_ICON_THEME, "forest"));
-        } catch (Throwable ignored) { }
+        // 桌面图标不在这里切换：setComponentEnabledSetting 改 launcher 入口会让系统杀进程（用户看到的是闪退）。
+        // 页面切主题时只通过桥记录目标图标，真正切换放在 onStop（离开应用、回到桌面时）执行。
         try { ensureChannel(this); } catch (Throwable ignored) { }
         try { ReminderReceiver.schedule(this); } catch (Throwable ignored) { }
         try { NotificationHelper.showIfDueToday(this); } catch (Throwable ignored) { }
@@ -152,6 +151,7 @@ public class MainActivity extends Activity {
                     return false;
                 }
                 try {
+                    deferIconSync = true;
                     startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
                 } catch (Exception ignored) {
                 }
@@ -587,14 +587,31 @@ public class MainActivity extends Activity {
     private static final String[] ICON_THEMES = {"forest", "amber", "ocean", "night", "candy", "comic", "bubble"};
     private static final String ICON_PREFS = "daily_savings_icon";
     private static final String KEY_ICON_THEME = "icon_theme";
+    /** 跳去系统文件选择器/浏览器等外部界面时置 true：本次 onStop 先不切图标，避免外部界面被系统杀进程打断。 */
+    private boolean deferIconSync = false;
 
-    /** 按主题名切换桌面图标（activity-alias）；已一致时不重复操作。 */
+    /**
+     * 只记录目标桌面图标，不立即改 activity-alias。
+     * Android 在 alias 开关变化时会杀掉应用进程（表现为切换主题后闪退），所以真正切换延后到 onStop。
+     */
+    void rememberAppIcon(String preset) {
+        try {
+            String name = normalizeIconTheme(preset);
+            SharedPreferences sp = getSharedPreferences(ICON_PREFS, MODE_PRIVATE);
+            if (!name.equals(sp.getString(KEY_ICON_THEME, "forest"))) {
+                sp.edit().putString(KEY_ICON_THEME, name).commit();
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /** 按主题名切换桌面图标（activity-alias）；已一致时不重复操作。由 onStop 调用。 */
     void applyAppIcon(String preset) {
         try {
             String name = normalizeIconTheme(preset);
             SharedPreferences sp = getSharedPreferences(ICON_PREFS, MODE_PRIVATE);
             if (!name.equals(sp.getString(KEY_ICON_THEME, "forest"))) {
-                sp.edit().putString(KEY_ICON_THEME, name).apply();
+                sp.edit().putString(KEY_ICON_THEME, name).commit();
             }
             String pkg = getPackageName();
             PackageManager pm = getPackageManager();
@@ -704,6 +721,19 @@ public class MainActivity extends Activity {
     }
 
     @Override
+    protected void onStop() {
+        super.onStop();
+        try {
+            if (deferIconSync) {
+                deferIconSync = false;
+            } else {
+                applyAppIcon(getSharedPreferences(ICON_PREFS, MODE_PRIVATE).getString(KEY_ICON_THEME, "forest"));
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    @Override
     protected void onDestroy() {
         if (webView != null) {
             webView.removeJavascriptInterface("AndroidBridge");
@@ -800,13 +830,24 @@ public class MainActivity extends Activity {
             });
         }
 
-        /** 页面切换主题时同步桌面图标（forest / amber / ocean / night）。 */
+        /** 页面切换主题时只登记目标桌面图标；真正切换在 onStop（离开应用后）执行，避免切主题时闪退。 */
+        @JavascriptInterface
+        public void requestAppIcon(final String preset) {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    rememberAppIcon(preset);
+                }
+            });
+        }
+
+        /** 兼容旧页面（≤v14）：同样只登记，不再即时切换 alias。 */
         @JavascriptInterface
         public void setAppIcon(final String preset) {
             runOnUiThread(new Runnable() {
                 @Override
                 public void run() {
-                    applyAppIcon(preset);
+                    rememberAppIcon(preset);
                 }
             });
         }
@@ -886,6 +927,7 @@ public class MainActivity extends Activity {
         intent.setType("*/*");
         intent.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"application/json", "text/plain"});
         try {
+            deferIconSync = true;
             startActivityForResult(intent, REQ_PICK_BACKUP);
         } catch (Exception e) {
             toast("没有可用的文件选择器");
@@ -904,6 +946,7 @@ public class MainActivity extends Activity {
         intent.setType("*/*");
         intent.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"application/json", "text/plain"});
         try {
+            deferIconSync = true;
             startActivityForResult(intent, REQ_PICK_BACKUP);
             return true;
         } catch (Exception e) {
