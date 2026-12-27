@@ -10,4 +10,8 @@
     <color name="ic_launcher_bg_candy">#FF7FB0</color>
     <color name="ic_launcher_bg_comic">#FFD21E</color>
     <color name="ic_launcher_bg_bubble">#1A8FD0</color>
+    <color name="ic_launcher_bg_aurora">#0B3D3C</color>
+    <color name="ic_launcher_bg_starry">#141B3D</color>
+    <color name="ic_launcher_bg_neon">#10101C</color>
+    <color name="ic_launcher_bg_rainbow">#FF8FBD</color>
 </resources>
