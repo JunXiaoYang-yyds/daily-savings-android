@@ -23,7 +23,7 @@
             android:windowSoftInputMode="adjustResize">
         </activity>
 
-        <!-- 七套主题的桌面图标：同一时间只启用一个 activity-alias，切换主题时由原生层切换 -->
+        <!-- 十一套主题的桌面图标：同一时间只启用一个 activity-alias，切换主题时由原生层切换 -->
         <activity-alias
             android:name=".LauncherForest"
             android:enabled="true"
@@ -107,6 +107,58 @@
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_bubble"
+            android:label="@string/app_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".LauncherAurora"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_aurora"
+            android:label="@string/app_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".LauncherStarry"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_starry"
+            android:label="@string/app_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".LauncherNeon"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_neon"
+            android:label="@string/app_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".LauncherRainbow"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_rainbow"
             android:label="@string/app_name"
             android:targetActivity=".MainActivity">
             <intent-filter>
