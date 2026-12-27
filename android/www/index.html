@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0f513d">
-<link id="themeFavicon" rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%231b6e54'/%3E%3Ccircle cx='32' cy='32' r='19' fill='%23f4c76f' stroke='%23e2ab45' stroke-width='3'/%3E%3Ctext x='32' y='41' text-anchor='middle' font-family='Georgia,serif' font-size='24' font-weight='700' fill='%237a520c'%3E%C2%A5%3C/text%3E%3C/svg%3E">
+<link id="themeFavicon" rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%231b6e54'/%3E%3Ccircle cx='32' cy='32' r='18.5' fill='none' stroke='%23f4c76f' stroke-width='3.8'/%3E%3Ctext x='32' y='42' text-anchor='middle' font-family='Georgia,serif' font-size='25' font-weight='700' fill='%23f4c76f'%3E%C2%A5%3C/text%3E%3C/svg%3E">
 <title>每日存钱罐</title>
 <style>
   :root{
@@ -293,10 +293,12 @@
   .brand-mark{
     width:36px; height:36px; flex:0 0 36px; border-radius:12px;
     display:flex; align-items:center; justify-content:center;
-    font-family:Georgia,serif; font-size:18px; font-weight:700; color:var(--brand-mark-ink);
+    color:var(--brand-mark-ink);
     background:var(--brand-mark-bg);
     box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 6px 12px -8px rgba(160,108,20,.8);
+    transition:background .25s,color .25s;
   }
+  .brand-mark svg{ width:26px; height:26px; display:block; }
   .brand-text h1{ margin:0; font-size:16.5px; font-weight:700; letter-spacing:.02em; }
   .brand-text p{ margin:2px 0 0; font-size:11.5px; color:var(--muted); }
   .sync-note{ flex:0 0 auto; font-size:11px; color:var(--chip-ink); background:var(--chip-bg); border-radius:999px; padding:5px 10px; white-space:nowrap; }
@@ -553,13 +555,10 @@
   .theme-card:hover{ border-color:var(--green-2); }
   .theme-card.active{ border-color:var(--green); background:var(--chip-bg); }
   .theme-dot{
-    flex:0 0 30px; width:30px; height:30px; border-radius:10px; position:relative; overflow:hidden;
-    box-shadow:inset 0 0 0 1px rgba(0,0,0,.08);
+    flex:0 0 32px; width:32px; height:32px; border-radius:10px; position:relative; overflow:hidden;
+    box-shadow:inset 0 0 0 1px rgba(0,0,0,.08); color:var(--dot-accent,#e4a73a);
   }
-  .theme-dot::after{
-    content:""; position:absolute; right:0; bottom:0; width:15px; height:15px;
-    border-radius:10px 0 0 0; background:var(--dot-accent,#e4a73a);
-  }
+  .theme-dot svg{ position:absolute; inset:0; width:100%; height:100%; padding:5px; display:block; }
   .dot-forest{ background:linear-gradient(145deg,#1b6e54,#0a3528); --dot-accent:#e4a73a; }
   .dot-amber{ background:linear-gradient(145deg,#c9792f,#6d3412); --dot-accent:#f5c778; }
   .dot-ocean{ background:linear-gradient(145deg,#2879b3,#0d3556); --dot-accent:#f4cd82; }
@@ -656,7 +655,7 @@
 
   <header class="topbar">
     <div class="brand">
-      <span class="brand-mark" aria-hidden="true">¥</span>
+      <span class="brand-mark" id="brandMark" data-pattern="forest" aria-hidden="true"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="18.5" fill="none" stroke="currentColor" stroke-width="3.8"/><text x="32" y="42" text-anchor="middle" font-family="Georgia,serif" font-size="25" font-weight="700" fill="currentColor">¥</text></svg></span>
       <div class="brand-text">
         <h1>每日存钱罐</h1>
         <p>一天一笔，把零钱养成底气</p>
@@ -776,19 +775,19 @@
       <div class="theme-grid" id="themeGrid" role="group" aria-label="预设主题">
         <button type="button" class="theme-card active" data-theme="forest" aria-pressed="true">
           <span class="theme-dot dot-forest" aria-hidden="true"></span>
-          <span><span class="theme-name">森绿</span><span class="theme-sub">清爽默认</span></span>
+          <span><span class="theme-name">森绿</span><span class="theme-sub">硬币 · 清爽</span></span>
         </button>
         <button type="button" class="theme-card" data-theme="amber" aria-pressed="false">
           <span class="theme-dot dot-amber" aria-hidden="true"></span>
-          <span><span class="theme-name">暖杏</span><span class="theme-sub">复古暖阳</span></span>
+          <span><span class="theme-name">暖杏</span><span class="theme-sub">钱袋 · 暖阳</span></span>
         </button>
         <button type="button" class="theme-card" data-theme="ocean" aria-pressed="false">
           <span class="theme-dot dot-ocean" aria-hidden="true"></span>
-          <span><span class="theme-name">静谧蓝</span><span class="theme-sub">冷静沉稳</span></span>
+          <span><span class="theme-name">静谧蓝</span><span class="theme-sub">柱图 · 冷静</span></span>
         </button>
         <button type="button" class="theme-card" data-theme="night" aria-pressed="false">
           <span class="theme-dot dot-night" aria-hidden="true"></span>
-          <span><span class="theme-name">墨夜</span><span class="theme-sub">深色护眼</span></span>
+          <span><span class="theme-name">墨夜</span><span class="theme-sub">月牙 · 护眼</span></span>
         </button>
       </div>
       <div class="theme-custom">
@@ -797,7 +796,7 @@
         <button id="applyThemeColorBtn" type="button" class="btn-soft">应用</button>
         <button id="resetThemeBtn" type="button" class="btn-soft">恢复默认</button>
       </div>
-      <p class="form-tip">主题会自动记住；App 内图标与桌面图标随预设切换，自定义主色只改界面配色。</p>
+      <p class="form-tip">主题会自动记住；切换预设会同时更换图标配色与图案（硬币 / 钱袋 / 柱图 / 月牙），自定义主色只改界面配色。</p>
     </section>
 
     <section class="card" aria-label="提醒设置">
@@ -859,7 +858,7 @@
       <div class="setting-row">
         <div>
           <div class="setting-title">存储方式</div>
-          <div class="setting-sub">本机保存 · 页面 v11 · 清理数据前请先导出备份</div>
+          <div class="setting-sub">本机保存 · 页面 v12 · 清理数据前请先导出备份</div>
         </div>
       </div>
     </section>
@@ -891,7 +890,7 @@
 <div class="modal-backdrop" id="updateModal" hidden>
   <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="updateModalTitle">
     <span class="modal-badge">更新完成</span>
-    <h3 id="updateModalTitle">已更新到页面 v11</h3>
+    <h3 id="updateModalTitle">已更新到页面 v12</h3>
     <p class="modal-sub" id="updateModalSub">本次更新内容</p>
     <div id="updateModalBody"></div>
     <button id="updateModalOk" type="button" class="btn-primary">知道了</button>
