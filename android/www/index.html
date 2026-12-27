@@ -105,6 +105,60 @@
   .heat-scale{ display:flex; justify-content:space-between; margin-top:9px; font-size:10.5px; letter-spacing:.08em; color:rgba(246,238,221,.42); }
   .heat-scale .heat-now{ color:rgba(255,223,156,.9); font-weight:600; }
 
+  /* ---------- 日/月/年柱状图 ---------- */
+  .card.chart-card{ padding:20px 22px 18px; }
+  .seg{ display:inline-flex; gap:2px; padding:3px; background:#f3ede0; border:1px solid var(--line); border-radius:999px; flex:0 0 auto; }
+  .seg-btn{
+    border:0; background:transparent; font-family:inherit; font-size:12.5px; font-weight:600;
+    color:#6b786e; padding:6px 15px; border-radius:999px; cursor:pointer; transition:background .2s,color .2s;
+  }
+  .seg-btn.active{ background:var(--green); color:#f6eedd; box-shadow:0 4px 10px -6px rgba(14,74,56,.9); }
+  .chart-summary{ margin:12px 0 12px; font-size:12.5px; line-height:1.6; color:var(--muted); letter-spacing:.02em; }
+  .chart-summary b{ color:var(--green); font-weight:700; }
+  .chart-scroll{ overflow-x:auto; -webkit-overflow-scrolling:touch; padding-bottom:5px; }
+  .chart-scroll::-webkit-scrollbar{ height:5px; }
+  .chart-scroll::-webkit-scrollbar-thumb{ background:#d7ceba; border-radius:99px; }
+  .chart-bars{
+    display:flex; align-items:flex-end; gap:6px; height:164px; min-width:100%;
+    padding:10px 2px 0; border-bottom:1px solid var(--line);
+    background:repeating-linear-gradient(to top,transparent 0,transparent 39px,rgba(231,224,210,.55) 39px,rgba(231,224,210,.55) 40px);
+  }
+  .bar-item{
+    flex:0 0 auto; width:44px; height:100%; display:flex; flex-direction:column; align-items:center;
+    cursor:pointer; border-radius:8px; transition:background .15s;
+  }
+  .bar-item.month{ width:54px; }
+  .bar-item.year{ width:68px; }
+  .bar-item:hover{ background:rgba(23,105,78,.06); }
+  .bar-plot{ width:100%; height:128px; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; }
+  .bar-val{ font-size:10px; font-weight:600; color:#8a806c; margin-bottom:4px; white-space:nowrap; }
+  .bar-col{
+    width:30px; max-width:80%; min-height:3px; border-radius:6px 6px 2px 2px;
+    background:linear-gradient(180deg,#2a8a68,#135942);
+    transition:height .35s cubic-bezier(.22,1,.36,1),background .2s;
+  }
+  .bar-item.month .bar-col,.bar-item.year .bar-col{ width:34px; }
+  .bar-item.zero .bar-col{ background:#ece5d6; }
+  .bar-item.zero .bar-val{ visibility:hidden; }
+  .bar-item.on .bar-col{ background:linear-gradient(180deg,#f4c76f,#d3932c); }
+  .bar-item.sel .bar-col{ outline:2px solid var(--green); outline-offset:2px; }
+  .bar-label{ height:22px; margin-top:7px; font-size:10.5px; color:var(--muted); white-space:nowrap; }
+  .bar-item.sel .bar-label{ color:var(--green); font-weight:700; }
+  .chart-tip{ margin:9px 0 0; font-size:11px; line-height:1.6; color:#a39a86; }
+  .chart-empty{ padding:26px 8px; text-align:center; font-size:13px; color:var(--muted); }
+
+  /* ---------- 历史筛选 ---------- */
+  .filter-bar{ display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin:12px 0 4px; }
+  .filter-sel{
+    font-family:inherit; font-size:12.5px; font-weight:600; color:#4d5c52; cursor:pointer;
+    border:1px solid var(--line); background:#fbf7ee; border-radius:10px; padding:7px 10px; outline:none;
+  }
+  .filter-sel:focus{ border-color:var(--green-2); }
+  .filter-clear{
+    font-family:inherit; font-size:12px; font-weight:600; color:#8a6416; cursor:pointer;
+    border:1px solid #f0d79a; background:#fbeccb; border-radius:999px; padding:6px 12px;
+  }
+
   /* ---------- kpis ---------- */
   .kpis{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin-top:14px; }
   .kpi{ background:var(--paper); border:1px solid var(--line); border-radius:18px; padding:15px 18px; box-shadow:0 10px 24px -24px rgba(31,42,36,.7); }
@@ -245,6 +299,7 @@
     .heat-track{ height:56px; gap:5px; padding-top:9px; }
     .heat-track i{ border-radius:5px 5px 3px 3px; }
     .card{ padding:18px; border-radius:18px; }
+    .card.chart-card{ padding:18px; }
     .brand-text h1{ font-size:17px; }
     .foot{ text-align:left; }
   }
@@ -305,6 +360,19 @@
     </div>
   </section>
 
+  <section class="card chart-card" aria-label="存钱统计">
+    <div class="card-head row">
+      <h2>存钱统计</h2>
+      <div class="seg" id="chartTabs" role="tablist" aria-label="统计维度">
+        <button type="button" class="seg-btn active" data-view="day" role="tab" aria-selected="true">按天</button>
+        <button type="button" class="seg-btn" data-view="month" role="tab" aria-selected="false">按月</button>
+        <button type="button" class="seg-btn" data-view="year" role="tab" aria-selected="false">按年</button>
+      </div>
+    </div>
+    <p class="chart-summary" id="chartSummary">存下第一笔后，这里会出现柱状图</p>
+    <div id="chartBody"></div>
+  </section>
+
   <main class="layout">
     <section class="card form-card" aria-label="记一笔">
       <div class="card-head">
@@ -331,10 +399,15 @@
       </form>
     </section>
 
-    <section class="card history-card" aria-label="存钱记录">
+    <section class="card history-card" id="historyCard" aria-label="存钱记录">
       <div class="card-head row">
         <h2>存钱记录</h2>
         <span class="count" id="historyCount">共 0 笔</span>
+      </div>
+      <div class="filter-bar" id="filterBar" hidden>
+        <select id="filterYear" class="filter-sel" aria-label="按年筛选"><option value="">全部年份</option></select>
+        <select id="filterMonth" class="filter-sel" aria-label="按月筛选"></select>
+        <button id="filterClear" type="button" class="filter-clear" hidden>清除筛选</button>
       </div>
       <div id="historyBody"></div>
       <button id="moreBtn" type="button" class="btn-ghost" hidden>查看更多</button>
