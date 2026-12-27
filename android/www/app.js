@@ -10,7 +10,7 @@
   var WEEK = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
   var DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
   var STRIP_DAYS = 14;
-  var PAGE_VERSION = 20; // 与仓库 update.json 的 wwwVersion 保持一致
+  var PAGE_VERSION = 21; // 与仓库 update.json 的 wwwVersion 保持一致
   var chartView = 'day';
   var filterYear = '';
   var filterMonth = '';
@@ -19,8 +19,8 @@
   var state = {
     rows: [],
     transferTodos: [],
-    todayIn: null,
-    todayOut: null,
+    todayIns: [],
+    todayOuts: [],
     formType: 'in',
     total: 0,
     totalIn: 0,
@@ -315,7 +315,7 @@
     };
   }
 
-  // 读取全部记录：按「天 + 类型」去重（同一天存入与取出可各留一笔，同类型取更新时间较新者），倒序返回。
+  // 读取全部记录：同一天可有多笔存入/取出；按天倒序、同天存入在前、同类型新记录在前。
   function readRecords() {
     var list = [];
     try {
@@ -323,30 +323,34 @@
       if (!raw) { return []; }
       var parsed = JSON.parse(raw);
       if (!parsed || !Object.prototype.toString.call(parsed).match(/Array/)) { return []; }
+      var needPersist = false;
       for (var i = 0; i < parsed.length; i++) {
-        var item = sanitizeRecord(parsed[i]);
-        if (item) { list.push(item); }
+        var src = parsed[i];
+        var item = sanitizeRecord(src);
+        if (item) {
+          list.push(item);
+          // 旧数据没有 id 时补一个并落盘，保证转账待办的 rid 关联稳定
+          if (!src || !src.id) { needPersist = true; }
+        }
+      }
+      if (needPersist) {
+        try { localStorage.setItem(STORE_KEY, JSON.stringify(list)); } catch (err2) { /* 忽略 */ }
       }
     } catch (err) {
       console.error('[存钱罐] 读取本机记录失败', err);
       return [];
     }
-    var byKey = {};
-    for (var j = 0; j < list.length; j++) {
-      var cur = list[j];
-      var slot = cur.day + '|' + cur.type;
-      var old = byKey[slot];
-      if (!old || cur.updatedAt >= old.updatedAt) { byKey[slot] = cur; }
-    }
-    var out = [];
-    for (var k in byKey) {
-      if (Object.prototype.hasOwnProperty.call(byKey, k)) { out.push(byKey[k]); }
-    }
-    out.sort(function (a, b) {
-      if (a.day < b.day) { return 1; }
-      if (a.day > b.day) { return -1; }
-      return a.type === b.type ? 0 : (a.type === 'in' ? -1 : 1);
+    var indexed = [];
+    for (var j = 0; j < list.length; j++) { indexed.push({ item: list[j], idx: j }); }
+    indexed.sort(function (a, b) {
+      var x = a.item, y = b.item;
+      if (x.day !== y.day) { return x.day < y.day ? 1 : -1; }
+      if (x.type !== y.type) { return x.type === 'in' ? -1 : 1; }
+      if ((x.updatedAt || 0) !== (y.updatedAt || 0)) { return (y.updatedAt || 0) - (x.updatedAt || 0); }
+      return b.idx - a.idx;
     });
+    var out = [];
+    for (var k = 0; k < indexed.length; k++) { out.push(indexed[k].item); }
     return out;
   }
 
@@ -362,6 +366,7 @@
 
   /* ------------------------------ 转账待办存储 ------------------------------ */
 
+  // 待办与存入记录按 rid（记录 id）一对一关联；旧版待办没有 rid，读取后由 reconcileTransfers 迁移。
   function sanitizeTransfer(raw) {
     if (!raw || typeof raw !== 'object') { return null; }
     var day = String(raw.day === undefined || raw.day === null ? '' : raw.day).substring(0, 10);
@@ -370,12 +375,21 @@
     if (!isFinite(amt) || amt <= 0) { return null; }
     var ts = Number(raw.updatedAt);
     return {
+      rid: raw.rid ? String(raw.rid) : '',
       day: day,
       amount: Math.round(amt * 100) / 100,
       done: !!raw.done,
       doneAt: isFinite(Number(raw.doneAt)) && Number(raw.doneAt) > 0 ? Number(raw.doneAt) : 0,
       updatedAt: isFinite(ts) && ts > 0 ? ts : 0
     };
+  }
+
+  // 稳定排序：按日期倒序；同一天内新保存的（时间更新、存储更靠前）在前。
+  function sortTransfers(items) {
+    return items.slice().sort(function (a, b) {
+      if (a.day !== b.day) { return a.day < b.day ? 1 : -1; }
+      return (b.updatedAt || 0) - (a.updatedAt || 0);
+    });
   }
 
   function readTransferTodos() {
@@ -392,8 +406,7 @@
     } catch (err) {
       return [];
     }
-    list.sort(function (a, b) { return a.day < b.day ? 1 : (a.day > b.day ? -1 : 0); });
-    return list;
+    return sortTransfers(list);
   }
 
   function writeTransferTodos(rows) {
@@ -405,22 +418,24 @@
     }
   }
 
-  function findTransfer(day) {
+  function findTransfer(rid) {
     var rows = state.transferTodos || [];
     for (var i = 0; i < rows.length; i++) {
-      if (rows[i].day === day) { return rows[i]; }
+      if (rows[i].rid === rid) { return rows[i]; }
     }
     return null;
   }
 
-  // 存入金额保存后生成/更新当天待办：金额变了就重新变回待转，金额没变保留已转状态。
-  function upsertTransfer(day, amount) {
+  // 每笔存入保存后生成/更新对应待办（按记录 id 关联）；同一笔金额变了就重新变回待转。
+  function upsertTransfer(record) {
+    if (!record || !record.id) { return; }
     var rows = readTransferTodos();
     var now = Date.now();
-    var amt = Math.round(amount * 100) / 100;
+    var amt = Math.round(Number(record.amount) * 100) / 100;
+    var rid = String(record.id);
     var found = null;
     for (var i = 0; i < rows.length; i++) {
-      if (rows[i].day === day) { found = rows[i]; break; }
+      if (rows[i].rid === rid) { found = rows[i]; break; }
     }
     if (found) {
       if (Math.abs(found.amount - amt) > 0.0001) {
@@ -430,22 +445,78 @@
         found.updatedAt = now;
       }
     } else {
-      rows.push({ day: day, amount: amt, done: false, doneAt: 0, updatedAt: now });
+      // 放到最前：同一天多笔且时间戳相同时，新待办仍排在最上面
+      rows.unshift({ rid: rid, day: record.day, amount: amt, done: false, doneAt: 0, updatedAt: now });
     }
     writeTransferTodos(rows);
     state.transferTodos = readTransferTodos();
   }
 
-  function removeTransfer(day) {
+  function removeTransfer(rid) {
     var rows = readTransferTodos();
     var next = [];
     for (var i = 0; i < rows.length; i++) {
-      if (rows[i].day !== day) { next.push(rows[i]); }
+      if (rows[i].rid !== rid) { next.push(rows[i]); }
     }
     if (next.length !== rows.length) {
       writeTransferTodos(next);
-      state.transferTodos = next;
+      state.transferTodos = sortTransfers(next);
     }
+  }
+
+  // 与存入记录对账：旧版按天存的待办迁移到当天对应记录；记录已删的待办一并清掉；金额不一致时刷新金额并回到待转。
+  function reconcileTransfers(records) {
+    var stored = readTransferTodos();
+    var byId = {};
+    var inByDay = {};
+    var i;
+    for (i = 0; i < records.length; i++) {
+      byId[records[i].id] = records[i];
+      if (records[i].type !== 'out') {
+        if (!inByDay[records[i].day]) { inByDay[records[i].day] = []; }
+        inByDay[records[i].day].push(records[i]);
+      }
+    }
+    var claimed = {};
+    for (i = 0; i < stored.length; i++) {
+      if (stored[i].rid) { claimed[stored[i].rid] = true; }
+    }
+    var out = [];
+    var changed = false;
+    for (i = 0; i < stored.length; i++) {
+      var t = stored[i];
+      if (t.rid) {
+        var rec = byId[t.rid];
+        if (!rec || rec.type === 'out') { changed = true; continue; }
+        if (Math.abs(rec.amount - t.amount) > 0.0001) {
+          t.amount = rec.amount;
+          t.done = false;
+          t.doneAt = 0;
+          changed = true;
+        }
+        out.push(t);
+      } else {
+        var cands = inByDay[t.day] || [];
+        var pick = null;
+        for (var j = 0; j < cands.length; j++) {
+          if (claimed[cands[j].id]) { continue; }
+          if (!pick) { pick = cands[j]; }
+          if (Math.abs(cands[j].amount - t.amount) <= 0.0001) { pick = cands[j]; break; }
+        }
+        if (!pick) { changed = true; continue; }
+        t.rid = pick.id;
+        claimed[pick.id] = true;
+        if (Math.abs(pick.amount - t.amount) > 0.0001) {
+          t.amount = pick.amount;
+          t.done = false;
+          t.doneAt = 0;
+        }
+        out.push(t);
+        changed = true;
+      }
+    }
+    if (changed) { writeTransferTodos(sortTransfers(out)); }
+    state.transferTodos = sortTransfers(out);
   }
 
   // 复制到剪贴板：优先 Clipboard API，失败退回隐藏 textarea + execCommand（WebView 兼容）。
@@ -543,18 +614,14 @@
   function reload() {
     var rows = readRecords();
     state.rows = rows;
-    state.transferTodos = readTransferTodos();
-    state.todayIn = null;
-    state.todayOut = null;
+    state.todayIns = [];
+    state.todayOuts = [];
     for (var i = 0; i < rows.length; i++) {
       if (rows[i].day !== state.today) { continue; }
-      if (rows[i].type === 'out') {
-        if (!state.todayOut) { state.todayOut = rows[i]; }
-      } else if (!state.todayIn) {
-        state.todayIn = rows[i];
-      }
+      if (rows[i].type === 'out') { state.todayOuts.push(rows[i]); } else { state.todayIns.push(rows[i]); }
     }
     computeTotals(rows);
+    reconcileTransfers(rows);
     renderAll();
   }
 
@@ -875,8 +942,10 @@
     var days = keys.length;
     var streak = computeStreak(daySet, state.today);
     var best = computeBest(keys);
-    var rec = state.todayIn;
-    var recOut = state.todayOut;
+    var todayIn = inMap[state.today] || 0;
+    var todayOut = outMap[state.today] || 0;
+    var inN = state.todayIns.length;
+    var outN = state.todayOuts.length;
 
     $('heroTotal').textContent = money(state.total);
     $('kpiMonth').textContent = money(state.month);
@@ -895,13 +964,13 @@
     }
 
     var chip = $('todayChip');
-    if (rec || recOut) {
-      if (recOut && !rec) {
-        chip.textContent = '今天已取 ¥' + money(recOut.amount);
-      } else if (rec && recOut) {
-        chip.textContent = '今天存 ¥' + money(rec.amount) + ' · 取 ¥' + money(recOut.amount);
+    if (todayIn > 0 || todayOut > 0) {
+      if (todayOut > 0 && !(todayIn > 0)) {
+        chip.textContent = '今天已取 ¥' + money(todayOut) + (outN > 1 ? '（' + outN + ' 笔）' : '');
+      } else if (todayIn > 0 && todayOut > 0) {
+        chip.textContent = '今天存 ¥' + money(todayIn) + ' · 取 ¥' + money(todayOut);
       } else {
-        chip.textContent = '今天已存 ¥' + money(rec.amount);
+        chip.textContent = '今天已存 ¥' + money(todayIn) + (inN > 1 ? '（' + inN + ' 笔）' : '');
       }
       chip.className = 'today-chip done';
     } else {
@@ -1050,15 +1119,20 @@
 
   function updateFormState() {
     var isOut = state.formType === 'out';
-    var rec = isOut ? state.todayOut : state.todayIn;
+    var list = isOut ? state.todayOuts : state.todayIns;
     var verb = isOut ? '取' : '存';
-    $('formHint').textContent = rec
-      ? '今天已' + verb + ' ¥' + money(rec.amount) + '，改金额再保存会覆盖这一笔'
-      : (isOut ? '今天要取出多少？' : '今天存下多少？');
+    if (list.length) {
+      var sumCents = 0;
+      for (var i = 0; i < list.length; i++) { sumCents += centsOf(list[i].amount); }
+      $('formHint').textContent = '今天已' + verb + ' ¥' + money(sumCents / 100)
+        + (list.length > 1 ? '（' + list.length + ' 笔）' : '') + '，再保存会新增一笔';
+    } else {
+      $('formHint').textContent = isOut ? '今天要取出多少？' : '今天存下多少？';
+    }
     if (!state.submitting) {
       submitBtn.disabled = false;
       submitBtn.className = isOut ? 'btn-primary is-out' : 'btn-primary';
-      submitBtn.textContent = rec ? '保存今天的修改' : (isOut ? '取出今天' : '存入今天');
+      submitBtn.textContent = list.length ? (isOut ? '再取一笔' : '再存一笔') : (isOut ? '取出今天' : '存入今天');
     }
   }
 
@@ -1070,14 +1144,16 @@
       if (draft.type === 'out' || draft.type === 'in') { setFormType(draft.type); }
       amountInput.value = draft.amount || '';
       noteInput.value = draft.note || '';
-    } else {
-      var rec = state.formType === 'out' ? state.todayOut : state.todayIn;
-      if (rec) {
-        amountInput.value = String(rec.amount || '');
-        noteInput.value = rec.note || '';
-      }
     }
     syncChips();
+  }
+
+  function fmtClock(ts) {
+    var n = Number(ts);
+    if (!isFinite(n) || n <= 0) { return ''; }
+    var d = new Date(n);
+    if (isNaN(d.getTime())) { return ''; }
+    return pad2(d.getHours()) + ':' + pad2(d.getMinutes());
   }
 
   function renderTransferCard() {
@@ -1088,7 +1164,9 @@
     var todos = state.transferTodos || [];
     var pending = 0;
     var show = [];
+    var dayCount = {};
     for (var i = 0; i < todos.length; i++) {
+      dayCount[todos[i].day] = (dayCount[todos[i].day] || 0) + 1;
       if (!todos[i].done) { pending += 1; }
       if (!todos[i].done || todos[i].day === state.today) { show.push(todos[i]); }
     }
@@ -1105,13 +1183,18 @@
       (function (t) {
         var row = el('div', 'transfer-item' + (t.done ? ' done' : ''));
         row.setAttribute('data-day', t.day);
+        row.setAttribute('data-rid', t.rid);
         var main = el('div', 'transfer-main');
         var amt = el('p', 'transfer-amount num');
         amt.appendChild(el('span', 'cny', '\u00a5'));
         amt.appendChild(document.createTextNode(money(t.amount)));
         main.appendChild(amt);
+        // 同一天有多笔时补上时间，方便区分是哪一笔
+        var clock = dayCount[t.day] > 1 ? fmtClock(t.updatedAt) : '';
         main.appendChild(el('p', 'transfer-meta',
-          (t.day === state.today ? '今天' : t.day.slice(5)) + ' \u00b7 \u4f59\u989d\u5b9d \u2192 \u519c\u884c\u65f6\u65f6\u4ed8'));
+          (t.day === state.today ? '今天' : t.day.slice(5))
+          + (clock ? ' ' + clock : '')
+          + ' \u00b7 \u4f59\u989d\u5b9d \u2192 \u519c\u884c\u65f6\u65f6\u4ed8'));
         row.appendChild(main);
 
         var actions = el('div', 'transfer-actions');
@@ -1120,17 +1203,20 @@
           var undo = el('button', 'btn-soft', '\u64a4\u9500');
           undo.type = 'button';
           undo.setAttribute('data-act', 'undo');
+          undo.setAttribute('data-rid', t.rid);
           undo.setAttribute('data-day', t.day);
           actions.appendChild(undo);
         } else {
           var copyBtn = el('button', 'btn-soft', '\u590d\u5236\u91d1\u989d');
           copyBtn.type = 'button';
           copyBtn.setAttribute('data-act', 'copy');
+          copyBtn.setAttribute('data-rid', t.rid);
           copyBtn.setAttribute('data-day', t.day);
           actions.appendChild(copyBtn);
           var doneBtn = el('button', 'btn-done', '\u5df2\u8f6c\u597d');
           doneBtn.type = 'button';
           doneBtn.setAttribute('data-act', 'done');
+          doneBtn.setAttribute('data-rid', t.rid);
           doneBtn.setAttribute('data-day', t.day);
           actions.appendChild(doneBtn);
         }
@@ -1140,8 +1226,8 @@
     }
   }
 
-  function onCopyTransfer(day) {
-    var t = findTransfer(day);
+  function onCopyTransfer(rid) {
+    var t = findTransfer(rid);
     if (!t) { return; }
     var text = Number(t.amount).toFixed(2);
     copyText(text, function (ok) {
@@ -1149,12 +1235,11 @@
     });
   }
 
-  function onMarkTransfer(day, done) {
-    var t = findTransfer(day);
+  function onMarkTransfer(rid, done) {
+    var t = findTransfer(rid);
     if (!t) { return; }
     t.done = !!done;
     t.doneAt = done ? Date.now() : 0;
-    t.updatedAt = Date.now();
     writeTransferTodos(state.transferTodos);
     renderTransferCard();
     toast(done ? '\u5df2\u6807\u8bb0\u4e3a\u5df2\u8f6c \u00a5' + money(t.amount) : '\u5df2\u64a4\u9500\uff0c\u4ecd\u5f85\u8f6c\u8d26');
@@ -1204,23 +1289,11 @@
     var note = String(noteInput.value || '').trim().substring(0, 60);
     var type = state.formType;
     var isOut = type === 'out';
-    var rec = isOut ? state.todayOut : state.todayIn;
 
     var rows = readRecords();
     var now = Date.now();
-    var replaced = false;
-    for (var i = 0; i < rows.length; i++) {
-      if (rows[i].day === state.today && rows[i].type === type) {
-        rows[i].amount = val;
-        rows[i].note = note;
-        rows[i].updatedAt = now;
-        replaced = true;
-        break;
-      }
-    }
-    if (!replaced) {
-      rows.push({ id: newId(), day: state.today, type: type, amount: val, note: note, updatedAt: now });
-    }
+    var saved = { id: newId(), day: state.today, type: type, amount: val, note: note, updatedAt: now };
+    rows.push(saved);
 
     state.submitting = true;
     submitBtn.disabled = true;
@@ -1233,14 +1306,12 @@
       return;
     }
     state.submitting = false;
-    if (!isOut) { upsertTransfer(state.today, val); }
+    if (!isOut) { upsertTransfer(saved); }
     clearDraft();
     amountInput.value = '';
     noteInput.value = '';
     syncChips();
-    toast(rec
-      ? (isOut ? '已更新今天的取出金额' : '已更新今天的存钱金额')
-      : (isOut ? '已取出 ¥' + money(val) + '，记得记下用途' : '已存入 ¥' + money(val) + '，继续保持'));
+    toast(isOut ? '已取出 ¥' + money(val) + '，记得记下用途' : '已存入 ¥' + money(val) + '，继续保持');
     reload();
   }
 
@@ -1257,7 +1328,7 @@
       toast('删除失败，请稍后重试');
       return;
     }
-    if (row.type !== 'out') { removeTransfer(row.day); }
+    if (row.type !== 'out') { removeTransfer(row.id); }
     toast('已删除这笔记录');
     reload();
   }
@@ -1276,6 +1347,7 @@
     var records = [];
     for (var i = 0; i < state.rows.length; i++) {
       records.push({
+        id: state.rows[i].id,
         day: state.rows[i].day,
         type: state.rows[i].type,
         amount: state.rows[i].amount,
@@ -1315,28 +1387,57 @@
     }
   }
 
+  // 导入合并：同 id 的以较新为准；旧版备份（无 id）按「天+类型」匹配本机唯一一笔，多笔并存时相同内容不重复导入。
   function mergeImported(incoming) {
     var rows = readRecords();
-    var index = {};
+    var byId = {};
     var i;
-    for (i = 0; i < rows.length; i++) { index[rows[i].day + '|' + rows[i].type] = i; }
+    for (i = 0; i < rows.length; i++) { byId[rows[i].id] = i; }
     var added = 0;
     var updated = 0;
     for (i = 0; i < incoming.length; i++) {
-      var item = sanitizeRecord(incoming[i]);
+      var raw = incoming[i];
+      var item = sanitizeRecord(raw);
       if (!item) { continue; }
-      var slot = item.day + '|' + item.type;
-      if (Object.prototype.hasOwnProperty.call(index, slot)) {
-        var cur = rows[index[slot]];
-        if (item.updatedAt >= cur.updatedAt) {
-          rows[index[slot]] = item;
+      var rawId = (raw && raw.id) ? String(raw.id) : '';
+      if (rawId && Object.prototype.hasOwnProperty.call(byId, item.id)) {
+        var cur = rows[byId[item.id]];
+        if (item.updatedAt >= (cur.updatedAt || 0)) {
+          item.id = cur.id;
+          rows[byId[item.id]] = item;
           updated += 1;
         }
-      } else {
-        rows.push(item);
-        index[slot] = rows.length - 1;
-        added += 1;
+        continue;
       }
+      if (!rawId) {
+        var sameSlot = [];
+        for (var j = 0; j < rows.length; j++) {
+          if (rows[j].day === item.day && rows[j].type === item.type) { sameSlot.push(j); }
+        }
+        if (sameSlot.length === 1) {
+          var idx = sameSlot[0];
+          if (item.updatedAt >= (rows[idx].updatedAt || 0)) {
+            item.id = rows[idx].id;
+            rows[idx] = item;
+            updated += 1;
+          }
+          continue;
+        }
+        if (sameSlot.length > 1) {
+          var dup = false;
+          for (var k = 0; k < sameSlot.length; k++) {
+            var ex = rows[sameSlot[k]];
+            if (Math.abs(ex.amount - item.amount) <= 0.0001 && ex.note === item.note && (ex.updatedAt || 0) === (item.updatedAt || 0)) {
+              dup = true;
+              break;
+            }
+          }
+          if (dup) { continue; }
+        }
+      }
+      rows.push(item);
+      byId[item.id] = rows.length - 1;
+      added += 1;
     }
     if (!writeRecords(rows)) {
       toast('导入失败：无法写入本机存储');
@@ -1364,7 +1465,7 @@
       toast('备份文件里没有记录');
       return;
     }
-    var ok = window.confirm('导入 ' + incoming.length + ' 笔记录？会合并到本机记录，同一天的存入/取出分别以较新的为准。');
+    var ok = window.confirm('导入 ' + incoming.length + ' 笔记录？会合并到本机记录，不会清空现有记录。');
     if (!ok) { return; }
     mergeImported(incoming);
   }
@@ -1966,10 +2067,10 @@
         while (node && node !== transferList && !node.getAttribute('data-act')) { node = node.parentNode; }
         if (!node || node === transferList) { return; }
         var act = node.getAttribute('data-act');
-        var day = node.getAttribute('data-day');
-        if (act === 'copy') { onCopyTransfer(day); }
-        else if (act === 'done') { onMarkTransfer(day, true); }
-        else if (act === 'undo') { onMarkTransfer(day, false); }
+        var rid = node.getAttribute('data-rid');
+        if (act === 'copy') { onCopyTransfer(rid); }
+        else if (act === 'done') { onMarkTransfer(rid, true); }
+        else if (act === 'undo') { onMarkTransfer(rid, false); }
       });
     }
     setupChartAndFilter();
