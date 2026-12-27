@@ -1437,6 +1437,38 @@
     .sync-note{ display:none; }
   }
 
+
+  /* ---------- 转账待办 ---------- */
+  .transfer-card .card-head h3::before{
+    content:''; display:inline-block; width:8px; height:8px; border-radius:50%;
+    background:var(--gold); margin-right:7px; vertical-align:1px;
+  }
+  .transfer-list{ display:flex; flex-direction:column; gap:8px; }
+  .transfer-item{
+    display:flex; align-items:center; justify-content:space-between; gap:10px;
+    padding:10px 12px; border-radius:var(--radius-inner);
+    background:var(--soft); border:var(--border-w) var(--border-style) var(--line);
+  }
+  .transfer-item.done{ opacity:.72; }
+  .transfer-main{ min-width:0; }
+  .transfer-amount{ margin:0; font-size:19px; font-weight:750; color:var(--ink); line-height:1.2; }
+  .transfer-amount .cny{ font-size:12px; font-weight:600; margin-right:1px; color:var(--muted); }
+  .transfer-meta{ margin:3px 0 0; font-size:11px; color:var(--muted); line-height:1.35; }
+  .transfer-actions{ display:flex; align-items:center; gap:6px; flex:0 0 auto; flex-wrap:wrap; justify-content:flex-end; }
+  .transfer-actions .btn-soft, .btn-done{
+    margin:0; width:auto; padding:7px 10px; font-size:11.5px; line-height:1.25; border-radius:var(--radius-btn);
+  }
+  .btn-done{
+    border:var(--border-w) var(--border-style) transparent; background:var(--btn-grad); color:var(--green-ink);
+    font-weight:650; cursor:pointer; box-shadow:var(--btn-box, 0 8px 16px -12px var(--btn-shadow));
+  }
+  .btn-done:active{ transform:translateY(1px); }
+  .transfer-badge{
+    font-size:10.5px; font-weight:700; color:var(--gold-deep); background:var(--gold-chip-bg);
+    border:var(--border-w) var(--border-style) var(--gold-chip-border); border-radius:var(--radius-tag); padding:3px 8px; white-space:nowrap;
+  }
+  :root[data-material="glass"] .transfer-item{ background:var(--glass-surface-2); border-color:var(--glass-border); }
+  :root[data-material="glass"] .transfer-actions .btn-soft{ background:var(--glass-surface-2); border-color:var(--glass-border); }
   /* ---------- 界面材质：普通 / 柔光玻璃 ---------- */
   .material-head{ display:flex; align-items:center; justify-content:space-between; gap:10px; margin:14px 0 6px; }
   .material-title{ font-size:13px; font-weight:700; color:var(--ink); }
@@ -1580,6 +1612,12 @@
       <div class="kpi"><p class="kpi-label">连续打卡</p><p class="kpi-value num"><span id="kpiStreak">0</span><span class="unit">天</span></p></div>
       <div class="kpi"><p class="kpi-label">最长连续</p><p class="kpi-value num"><span id="kpiBest">0</span><span class="unit">天</span></p></div>
       <div class="kpi"><p class="kpi-label">本月净存</p><p class="kpi-value num"><span class="cur">¥</span><span id="kpiMonth">0.00</span></p></div>
+    </section>
+
+    <section class="card transfer-card" id="transferCard" aria-label="转账待办" hidden>
+      <div class="card-head"><h3>转账待办</h3><span class="count" id="transferCount"></span></div>
+      <div class="transfer-list" id="transferList"></div>
+      <p class="form-tip">记完账后，把同金额从支付宝余额宝转到农行「时时付」；可一键复制金额，转完点「已转好」。</p>
     </section>
 
     <section class="card" aria-label="记一笔">
@@ -1789,7 +1827,7 @@
       <div class="setting-row">
         <div>
           <div class="setting-title">存储方式</div>
-          <div class="setting-sub">本机保存 · 页面 v19 · 清理数据前请先导出备份</div>
+          <div class="setting-sub">本机保存 · 页面 v20 · 清理数据前请先导出备份</div>
         </div>
       </div>
     </section>
@@ -1821,7 +1859,7 @@
 <div class="modal-backdrop" id="updateModal" hidden>
   <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="updateModalTitle">
     <span class="modal-badge">更新完成</span>
-    <h3 id="updateModalTitle">已更新到页面 v19</h3>
+    <h3 id="updateModalTitle">已更新到页面 v20</h3>
     <p class="modal-sub" id="updateModalSub">本次更新内容</p>
     <div id="updateModalBody"></div>
     <button id="updateModalOk" type="button" class="btn-primary">知道了</button>
