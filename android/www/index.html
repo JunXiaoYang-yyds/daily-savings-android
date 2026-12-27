@@ -1048,6 +1048,7 @@
     :root[data-theme] .brand-mark,
     :root[data-theme] .brand-text h1,
     :root[data-theme] .btn-primary{ animation:none !important; }
+    :root[data-material="glass"] .glass-bg{ animation:none !important; }
   }
   *{ box-sizing:border-box; }
   html,body{ margin:0; padding:0; }
@@ -1470,37 +1471,46 @@
     content:""; position:absolute; inset:7px; border-radius:6px; border:1px solid rgba(255,255,255,.92);
     background:rgba(255,255,255,.28); box-shadow:0 4px 10px -6px rgba(20,40,30,.35);
   }
-  /* 柔光玻璃材质：半透明 + 背景模糊 + 顶部高光 */
+  /* 柔光玻璃材质：彩色光斑背景 + 半透明磨砂 + 顶部高光 */
   .glass-bg{
-    display:none; position:fixed; inset:0; z-index:0; pointer-events:none;
+    display:none; position:fixed; left:-18%; top:-14%; width:136%; height:128%; z-index:0; pointer-events:none;
     background:
-      radial-gradient(42% 30% at 12% 8%, rgba(255,255,255,.5), transparent 70%),
-      radial-gradient(38% 26% at 88% 16%, var(--glass-tint-1, rgba(120,190,255,.3)), transparent 70%),
-      radial-gradient(46% 30% at 52% 94%, var(--glass-tint-2, rgba(255,210,140,.26)), transparent 72%);
+      radial-gradient(60% 44% at 12% 4%, var(--glass-tint-1, rgba(120,190,255,.7)), transparent 72%),
+      radial-gradient(54% 42% at 98% 28%, var(--glass-tint-3, rgba(120,190,255,.5)), transparent 74%),
+      radial-gradient(68% 50% at 42% 104%, var(--glass-tint-2, rgba(255,210,140,.62)), transparent 74%),
+      radial-gradient(50% 40% at 4% 74%, var(--glass-tint-3, rgba(120,190,255,.5)), transparent 76%),
+      radial-gradient(44% 34% at 92% 84%, var(--glass-tint-1, rgba(120,190,255,.55)), transparent 76%);
+    animation: dsGlassDrift 24s ease-in-out infinite alternate;
+  }
+  @keyframes dsGlassDrift{
+    from{ transform: translate3d(-2%, -1.5%, 0) scale(1.02) rotate(-1deg); }
+    to{ transform: translate3d(2%, 1.5%, 0) scale(1.08) rotate(1.5deg); }
   }
   :root[data-material="glass"] .glass-bg{ display:block; }
   :root[data-material="glass"] .app{ position:relative; z-index:1; }
   :root[data-material="glass"] .card,
   :root[data-material="glass"] .kpi,
   :root[data-material="glass"] .modal-card{
-    background:var(--glass-surface);
-    border-color:var(--glass-border);
-    box-shadow:var(--glass-shadow), inset 0 1px 0 var(--glass-hi);
-    -webkit-backdrop-filter:var(--glass-blur);
-    backdrop-filter:var(--glass-blur);
+    background: var(--glass-sheen), var(--glass-surface);
+    border-color: var(--glass-border);
+    box-shadow: var(--glass-shadow), inset 0 1px 0 var(--glass-hi), inset 0 0 0 1px var(--glass-inner);
+    -webkit-backdrop-filter: var(--glass-blur);
+    backdrop-filter: var(--glass-blur);
   }
   :root[data-material="glass"] .hero{
-    border-color:var(--glass-border);
-    box-shadow:var(--glass-shadow), inset 0 1px 0 var(--glass-hi);
-    -webkit-backdrop-filter:var(--glass-blur);
-    backdrop-filter:var(--glass-blur);
+    background: var(--glass-sheen), var(--glass-hero);
+    background-size: 100% 100%, 100% 100%;
+    border-color: var(--glass-border);
+    box-shadow: var(--glass-shadow), inset 0 1px 0 var(--glass-hi), inset 0 0 0 1px var(--glass-inner);
+    -webkit-backdrop-filter: var(--glass-blur);
+    backdrop-filter: var(--glass-blur);
   }
   :root[data-material="glass"] .bottom-nav{
-    background:var(--glass-surface);
-    border-top-color:var(--glass-border);
-    box-shadow:0 -14px 30px -24px var(--glass-shadow-color), inset 0 1px 0 var(--glass-hi);
-    -webkit-backdrop-filter:var(--glass-blur);
-    backdrop-filter:var(--glass-blur);
+    background: var(--glass-surface);
+    border-top-color: var(--glass-border);
+    box-shadow: 0 -16px 34px -24px var(--glass-shadow-color), inset 0 1px 0 var(--glass-hi);
+    -webkit-backdrop-filter: var(--glass-blur);
+    backdrop-filter: var(--glass-blur);
   }
   :root[data-material="glass"] .text-input,
   :root[data-material="glass"] .time-input,
@@ -1511,21 +1521,21 @@
   :root[data-material="glass"] .material-card,
   :root[data-material="glass"] .btn-soft,
   :root[data-material="glass"] .btn-ghost{
-    background:var(--glass-surface-2);
-    border-color:var(--glass-border);
-    -webkit-backdrop-filter:var(--glass-blur-sm);
-    backdrop-filter:var(--glass-blur-sm);
+    background: var(--glass-surface-2);
+    border-color: var(--glass-border);
+    -webkit-backdrop-filter: var(--glass-blur-sm);
+    backdrop-filter: var(--glass-blur-sm);
   }
   :root[data-material="glass"] .theme-card.active,
   :root[data-material="glass"] .material-card.active{
-    background:var(--glass-active);
-    border-color:var(--green);
+    background: var(--glass-active);
+    border-color: var(--green);
   }
   :root[data-material="glass"] .chip,
-  :root[data-material="glass"] .recent-day{ background:var(--glass-surface-2); }
-  :root[data-material="glass"] .chip{ border-color:var(--glass-border); }
-  :root[data-material="glass"] .chip.active{ background:var(--green); border-color:var(--green); }
-  :root[data-material="glass"] .theme-custom{ border-top-color:var(--glass-border); }
+  :root[data-material="glass"] .recent-day{ background: var(--glass-surface-2); }
+  :root[data-material="glass"] .chip{ border-color: var(--glass-border); }
+  :root[data-material="glass"] .chip.active{ background: var(--green); border-color: var(--green); }
+  :root[data-material="glass"] .theme-custom{ border-top-color: var(--glass-border); }
 </style>
 </head>
 <body>
@@ -1717,7 +1727,7 @@
         <button id="applyThemeColorBtn" type="button" class="btn-soft">应用</button>
         <button id="resetThemeBtn" type="button" class="btn-soft">恢复默认</button>
       </div>
-      <p class="form-tip">主题与材质会自动记住；切换预设会同时更换应用内标志、界面配色、桌面图标（离开 App 后自动切换，需要 Android 1.0.9 及以上）与方框形状。界面材质可选普通材质或柔光玻璃（半透明磨砂 + 顶部高光，与任意主题叠加）；四套动态主题（极光流、星夜、霓虹、彩虹）自带流动与闪烁动效。自定义主色只改配色。</p>
+      <p class="form-tip">主题与材质会自动记住；切换预设会同时更换应用内标志、界面配色、桌面图标（离开 App 后自动切换，需要 Android 1.0.9 及以上）与方框形状。界面材质可选普通材质或柔光玻璃（彩色柔光光斑 + 半透明磨砂卡片 + 顶部高光，与任意主题叠加）；四套动态主题（极光流、星夜、霓虹、彩虹）自带流动与闪烁动效。自定义主色只改配色。</p>
     </section>
 
     <section class="card" aria-label="提醒设置">
@@ -1779,7 +1789,7 @@
       <div class="setting-row">
         <div>
           <div class="setting-title">存储方式</div>
-          <div class="setting-sub">本机保存 · 页面 v18 · 清理数据前请先导出备份</div>
+          <div class="setting-sub">本机保存 · 页面 v19 · 清理数据前请先导出备份</div>
         </div>
       </div>
     </section>
@@ -1811,7 +1821,7 @@
 <div class="modal-backdrop" id="updateModal" hidden>
   <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="updateModalTitle">
     <span class="modal-badge">更新完成</span>
-    <h3 id="updateModalTitle">已更新到页面 v18</h3>
+    <h3 id="updateModalTitle">已更新到页面 v19</h3>
     <p class="modal-sub" id="updateModalSub">本次更新内容</p>
     <div id="updateModalBody"></div>
     <button id="updateModalOk" type="button" class="btn-primary">知道了</button>
