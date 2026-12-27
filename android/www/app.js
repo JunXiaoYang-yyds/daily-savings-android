@@ -8,7 +8,7 @@
   var WEEK = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
   var DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
   var STRIP_DAYS = 14;
-  var PAGE_VERSION = 11; // 与仓库 update.json 的 wwwVersion 保持一致
+  var PAGE_VERSION = 12; // 与仓库 update.json 的 wwwVersion 保持一致
   var chartView = 'day';
   var filterYear = '';
   var filterMonth = '';
@@ -32,10 +32,10 @@
   };
   var remind = { enabled: true, hour: 21, minute: 0 };
   var THEMES = {
-    forest: { name: '森绿', meta: '#0f513d' },
-    amber: { name: '暖杏', meta: '#a4561b' },
-    ocean: { name: '静谧蓝', meta: '#165582' },
-    night: { name: '墨夜', meta: '#153c30' }
+    forest: { name: '森绿', meta: '#0f513d', pattern: '硬币' },
+    amber: { name: '暖杏', meta: '#a4561b', pattern: '钱袋' },
+    ocean: { name: '静谧蓝', meta: '#165582', pattern: '柱图' },
+    night: { name: '墨夜', meta: '#153c30', pattern: '月牙' }
   };
   // 与 Android 桌面图标（mipmap ic_launcher_{theme}）保持一致的配色
   var THEME_ICONS = {
@@ -43,6 +43,30 @@
     amber: { bg: '#c9792f', coin: '#ffe6b8', ring: '#f2be6a', ink: '#7e4a12' },
     ocean: { bg: '#2879b3', coin: '#fbe3b4', ring: '#ebc078', ink: '#765418' },
     night: { bg: '#1f5644', coin: '#a8ecd0', ring: '#66cea6', ink: '#12503a' }
+  };
+  // 四套主题图标图案（与 Android 桌面图标 ic_launcher_{theme} 一一对应）
+  var ICON_PATTERNS = {
+    forest: function (c) {
+      return '<circle cx="32" cy="32" r="18.5" fill="none" stroke="' + c + '" stroke-width="3.8"/>'
+        + '<text x="32" y="42" text-anchor="middle" font-family="Georgia,serif" font-size="25" font-weight="700" fill="' + c + '">\u00a5</text>';
+    },
+    amber: function (c) {
+      return '<path d="M24.5 11h15l-3.8 13h-7.4z" fill="none" stroke="' + c + '" stroke-width="3.4" stroke-linejoin="round"/>'
+        + '<ellipse cx="32" cy="42" rx="17.5" ry="15.5" fill="none" stroke="' + c + '" stroke-width="3.4"/>'
+        + '<rect x="24" y="21" width="16" height="5.5" rx="2.2" fill="' + c + '"/>'
+        + '<text x="32" y="48.5" text-anchor="middle" font-family="Georgia,serif" font-size="19" font-weight="700" fill="' + c + '">\u00a5</text>';
+    },
+    ocean: function (c) {
+      return '<rect x="14" y="36" width="9" height="19" rx="3" fill="' + c + '"/>'
+        + '<rect x="27.5" y="26.5" width="9" height="28.5" rx="3" fill="' + c + '"/>'
+        + '<rect x="41" y="16.5" width="9" height="38.5" rx="3" fill="' + c + '"/>'
+        + '<path d="M19 15.5l1.3 3.2 3.2 1.3-3.2 1.3L19 24.5l-1.3-3.2-3.2-1.3 3.2-1.3z" fill="' + c + '"/>';
+    },
+    night: function (c) {
+      return '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" transform="translate(31 33) scale(2.25) translate(-12 -12)" fill="' + c + '"/>'
+        + '<path d="M48 9l2.1 4.9 4.9 2.1-4.9 2.1L48 23l-2.1-4.9L41 16l4.9-2.1z" fill="' + c + '"/>'
+        + '<circle cx="17.6" cy="19.6" r="1.9" fill="' + c + '"/>';
+    }
   };
   // 系统状态栏 / 导航栏底色（与各主题 --bg 一致）
   var THEME_CHROME = {
@@ -1220,15 +1244,38 @@
     try { localStorage.setItem(THEME_KEY, JSON.stringify(theme)); } catch (err) { /* 忽略 */ }
   }
 
-  function updateFavicon(icon) {
+  function patternFor(name) {
+    return ICON_PATTERNS[name] || ICON_PATTERNS.forest;
+  }
+
+  function updateFavicon(icon, name) {
     var link = $('themeFavicon');
     if (!link) { return; }
     var svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">'
       + '<rect width="64" height="64" rx="15" fill="' + icon.bg + '"/>'
-      + '<circle cx="32" cy="32" r="19" fill="' + icon.coin + '" stroke="' + icon.ring + '" stroke-width="3"/>'
-      + '<text x="32" y="41" text-anchor="middle" font-family="Georgia,serif" font-size="24" font-weight="700" fill="' + icon.ink + '">\u00a5</text>'
+      + patternFor(name)(icon.coin)
       + '</svg>';
     link.setAttribute('href', 'data:image/svg+xml,' + encodeURIComponent(svg));
+  }
+
+  /** App 内左上角标志：按主题绘制对应图案（颜色取 --brand-mark-ink）。 */
+  function renderBrandMark(name) {
+    var el = $('brandMark');
+    if (!el) { return; }
+    var key = ICON_PATTERNS[name] ? name : 'forest';
+    el.setAttribute('data-pattern', key);
+    el.innerHTML = '<svg viewBox="0 0 64 64" aria-hidden="true">' + patternFor(key)('currentColor') + '</svg>';
+  }
+
+  /** 设置页主题卡片上的小圆点：直接展示各主题图案。 */
+  function renderThemeDots() {
+    var cards = document.querySelectorAll('.theme-card');
+    for (var i = 0; i < cards.length; i++) {
+      var key = cards[i].getAttribute('data-theme');
+      var dot = cards[i].querySelector('.theme-dot');
+      if (!dot || !ICON_PATTERNS[key]) { continue; }
+      dot.innerHTML = '<svg viewBox="0 0 64 64" aria-hidden="true">' + patternFor(key)('currentColor') + '</svg>';
+    }
   }
 
   function hasAppIconBridge() {
@@ -1297,7 +1344,8 @@
       };
     }
     if (meta) { meta.setAttribute('content', metaColor); }
-    updateFavicon(favicon);
+    renderBrandMark(base);
+    updateFavicon(favicon, base);
     syncNativeTheme();
   }
 
@@ -1316,6 +1364,7 @@
 
   function setupTheme() {
     theme = readTheme();
+    renderThemeDots();
     applyTheme();
     renderTheme();
     var cards = document.querySelectorAll('.theme-card');
