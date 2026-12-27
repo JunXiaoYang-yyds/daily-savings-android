@@ -257,23 +257,60 @@
 
   /* ------------------------------ 渲染 ------------------------------ */
 
-  function renderStrip(daySet) {
+  // 柱高按 14 天内单日最高金额归一化；未存的日子留一根矮底座。
+  function renderStrip(daySet, amountMap) {
     var strip = $('strip');
     clearNode(strip);
-    for (var i = STRIP_DAYS - 1; i >= 0; i--) {
-      var key = shiftKey(state.today, -i);
+    var max = 0;
+    var i, key, amount;
+    for (i = 0; i < STRIP_DAYS; i++) {
+      amount = amountMap[shiftKey(state.today, -i)] || 0;
+      if (amount > max) { max = amount; }
+    }
+    var hit = 0;
+    for (i = STRIP_DAYS - 1; i >= 0; i--) {
+      key = shiftKey(state.today, -i);
+      amount = amountMap[key] || 0;
       var cell = el('i', '');
-      if (daySet[key]) { cell.className = 'on'; }
+      var h = 10;
+      if (amount > 0) {
+        hit++;
+        h = 24 + (max > 0 ? (amount / max) * 38 : 0);
+        cell.className = 'on';
+      }
+      cell.style.height = h.toFixed(1) + 'px';
       if (key === state.today) { cell.className = (cell.className ? cell.className + ' ' : '') + 'today'; }
-      cell.title = key;
+      cell.title = key + (amount > 0 ? ' · ¥' + money(amount) : ' · 未存');
+      cell.setAttribute('data-day', key);
+      cell.setAttribute('data-amount', amount > 0 ? money(amount) : '');
       strip.appendChild(cell);
     }
+    if (hit === 0) { strip.appendChild(el('em', 'heat-hint', '还没有记录，今天存第一笔吧')); }
+    $('heatCount').textContent = hit + ' / ' + STRIP_DAYS + ' 天';
+    var first = parseKey(shiftKey(state.today, -(STRIP_DAYS - 1)));
+    $('heatStart').textContent = (first.getMonth() + 1) + '/' + first.getDate();
+  }
+
+  function onStripTap(e) {
+    var strip = $('strip');
+    var t = e.target || e.srcElement;
+    while (t && t !== strip && String(t.tagName).toLowerCase() !== 'i') { t = t.parentNode; }
+    if (!t || t === strip) { return; }
+    var day = t.getAttribute('data-day') || '';
+    var value = t.getAttribute('data-amount');
+    var d = parseKey(day);
+    toast((d.getMonth() + 1) + '月' + d.getDate() + '日 · ' + (value ? '¥' + value : '还没存'));
   }
 
   function renderSummary() {
     var daySet = {};
-    var i;
-    for (i = 0; i < state.rows.length; i++) { daySet[state.rows[i].day] = true; }
+    var amountMap = {};
+    var i, row;
+    for (i = 0; i < state.rows.length; i++) {
+      row = state.rows[i];
+      daySet[row.day] = true;
+      amountMap[row.day] = (amountMap[row.day] || 0) + (Number(row.amount) || 0);
+    }
     var keys = Object.keys(daySet).sort();
     var days = keys.length;
     var streak = computeStreak(daySet, state.today);
@@ -298,7 +335,7 @@
       chip.textContent = '今天还没存';
       chip.className = 'today-chip';
     }
-    renderStrip(daySet);
+    renderStrip(daySet, amountMap);
   }
 
   function buildEntry(row) {
@@ -677,9 +714,11 @@
       });
     }
     if (importInput) { importInput.addEventListener('change', onImportPick); }
+    $('strip').addEventListener('click', onStripTap);
     setupUpdateEntry();
 
     if (!storageAvailable()) {
+      renderStrip({}, {});
       storageBlocked();
       return;
     }
