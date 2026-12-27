@@ -1435,9 +1435,101 @@
     .kpi-value{ font-size:15px; }
     .sync-note{ display:none; }
   }
+
+  /* ---------- 界面材质：普通 / 柔光玻璃 ---------- */
+  .material-head{ display:flex; align-items:center; justify-content:space-between; gap:10px; margin:14px 0 6px; }
+  .material-title{ font-size:13px; font-weight:700; color:var(--ink); }
+  .material-grid{ display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+  .material-card{
+    display:flex; align-items:center; gap:9px; padding:9px 10px; cursor:pointer; text-align:left;
+    border:var(--theme-border-w) var(--border-style) var(--line); background:var(--soft); border-radius:var(--radius-btn);
+    color:var(--ink); transition:border-color .18s,background .18s,transform .15s;
+  }
+  .material-card:hover{ border-color:var(--green-2); }
+  .material-card.active{ border-color:var(--green); background:var(--chip-bg); }
+  .material-name{ display:block; font-size:13px; font-weight:700; line-height:1.2; }
+  .material-sub{ display:block; margin-top:2px; font-size:10.5px; color:var(--muted); }
+  .material-preview{
+    flex:0 0 34px; width:34px; height:34px; border-radius:var(--radius-inner); position:relative; overflow:hidden;
+    box-shadow:inset 0 0 0 1px rgba(0,0,0,.08);
+  }
+  .preview-solid{ background:linear-gradient(145deg,var(--surface),var(--soft)); }
+  .preview-solid::after{ content:""; position:absolute; left:8px; right:8px; top:9px; height:4px; border-radius:3px; background:var(--line); box-shadow:0 8px 0 var(--line); }
+  .preview-glass{
+    background:
+      radial-gradient(72% 62% at 18% 12%, rgba(255,255,255,.92), transparent 68%),
+      radial-gradient(60% 56% at 84% 88%, var(--green-2), transparent 72%),
+      linear-gradient(135deg, var(--surface), var(--soft));
+    box-shadow:inset 0 0 0 1px rgba(255,255,255,.82), 0 4px 10px -6px rgba(20,40,30,.35);
+  }
+  .preview-glass::before{
+    content:""; position:absolute; inset:0;
+    background:radial-gradient(62% 58% at 18% 14%,rgba(255,255,255,.95),transparent 70%),linear-gradient(120deg,transparent 34%,rgba(255,255,255,.62) 48%,transparent 62%);
+  }
+  .preview-glass::after{
+    content:""; position:absolute; inset:7px; border-radius:6px; border:1px solid rgba(255,255,255,.92);
+    background:rgba(255,255,255,.28); box-shadow:0 4px 10px -6px rgba(20,40,30,.35);
+  }
+  /* 柔光玻璃材质：半透明 + 背景模糊 + 顶部高光 */
+  .glass-bg{
+    display:none; position:fixed; inset:0; z-index:0; pointer-events:none;
+    background:
+      radial-gradient(42% 30% at 12% 8%, rgba(255,255,255,.5), transparent 70%),
+      radial-gradient(38% 26% at 88% 16%, var(--glass-tint-1, rgba(120,190,255,.3)), transparent 70%),
+      radial-gradient(46% 30% at 52% 94%, var(--glass-tint-2, rgba(255,210,140,.26)), transparent 72%);
+  }
+  :root[data-material="glass"] .glass-bg{ display:block; }
+  :root[data-material="glass"] .app{ position:relative; z-index:1; }
+  :root[data-material="glass"] .card,
+  :root[data-material="glass"] .kpi,
+  :root[data-material="glass"] .modal-card{
+    background:var(--glass-surface);
+    border-color:var(--glass-border);
+    box-shadow:var(--glass-shadow), inset 0 1px 0 var(--glass-hi);
+    -webkit-backdrop-filter:var(--glass-blur);
+    backdrop-filter:var(--glass-blur);
+  }
+  :root[data-material="glass"] .hero{
+    border-color:var(--glass-border);
+    box-shadow:var(--glass-shadow), inset 0 1px 0 var(--glass-hi);
+    -webkit-backdrop-filter:var(--glass-blur);
+    backdrop-filter:var(--glass-blur);
+  }
+  :root[data-material="glass"] .bottom-nav{
+    background:var(--glass-surface);
+    border-top-color:var(--glass-border);
+    box-shadow:0 -14px 30px -24px var(--glass-shadow-color), inset 0 1px 0 var(--glass-hi);
+    -webkit-backdrop-filter:var(--glass-blur);
+    backdrop-filter:var(--glass-blur);
+  }
+  :root[data-material="glass"] .text-input,
+  :root[data-material="glass"] .time-input,
+  :root[data-material="glass"] .filter-sel,
+  :root[data-material="glass"] .seg,
+  :root[data-material="glass"] .type-tabs,
+  :root[data-material="glass"] .theme-card,
+  :root[data-material="glass"] .material-card,
+  :root[data-material="glass"] .btn-soft,
+  :root[data-material="glass"] .btn-ghost{
+    background:var(--glass-surface-2);
+    border-color:var(--glass-border);
+    -webkit-backdrop-filter:var(--glass-blur-sm);
+    backdrop-filter:var(--glass-blur-sm);
+  }
+  :root[data-material="glass"] .theme-card.active,
+  :root[data-material="glass"] .material-card.active{
+    background:var(--glass-active);
+    border-color:var(--green);
+  }
+  :root[data-material="glass"] .chip,
+  :root[data-material="glass"] .recent-day{ background:var(--glass-surface-2); }
+  :root[data-material="glass"] .chip{ border-color:var(--glass-border); }
+  :root[data-material="glass"] .chip.active{ background:var(--green); border-color:var(--green); }
+  :root[data-material="glass"] .theme-custom{ border-top-color:var(--glass-border); }
 </style>
 </head>
 <body>
+<div class="glass-bg" aria-hidden="true"></div>
 <div class="app">
 
   <header class="topbar">
@@ -1605,13 +1697,27 @@
           <span><span class="theme-name">彩虹</span><span class="theme-sub">彩虹 · 流光溢彩</span></span>
         </button>
       </div>
+      <div class="material-head">
+        <span class="material-title">界面材质</span>
+        <span class="count" id="materialName">普通材质</span>
+      </div>
+      <div class="material-grid" id="materialGrid" role="group" aria-label="界面材质">
+        <button type="button" class="material-card active" data-material="solid" aria-pressed="true">
+          <span class="material-preview preview-solid" aria-hidden="true"></span>
+          <span><span class="material-name">普通材质</span><span class="material-sub">实色卡片 · 清晰</span></span>
+        </button>
+        <button type="button" class="material-card" data-material="glass" aria-pressed="false">
+          <span class="material-preview preview-glass" aria-hidden="true"></span>
+          <span><span class="material-name">柔光玻璃</span><span class="material-sub">磨砂半透 · 高光</span></span>
+        </button>
+      </div>
       <div class="theme-custom">
         <label for="themeColor">自定义主色</label>
         <input id="themeColor" type="color" class="color-input" value="#0f513d" aria-label="选择界面主色">
         <button id="applyThemeColorBtn" type="button" class="btn-soft">应用</button>
         <button id="resetThemeBtn" type="button" class="btn-soft">恢复默认</button>
       </div>
-      <p class="form-tip">主题会自动记住；切换预设会同时更换应用内标志、界面配色、桌面图标（离开 App 后自动切换，需要 Android 1.0.9 及以上）与方框形状。四套动态主题（极光流、星夜、霓虹、彩虹）自带流动与闪烁动效；三套卡通主题带波点、粗框与虚线。自定义主色只改配色。</p>
+      <p class="form-tip">主题与材质会自动记住；切换预设会同时更换应用内标志、界面配色、桌面图标（离开 App 后自动切换，需要 Android 1.0.9 及以上）与方框形状。界面材质可选普通材质或柔光玻璃（半透明磨砂 + 顶部高光，与任意主题叠加）；四套动态主题（极光流、星夜、霓虹、彩虹）自带流动与闪烁动效。自定义主色只改配色。</p>
     </section>
 
     <section class="card" aria-label="提醒设置">
@@ -1673,7 +1779,7 @@
       <div class="setting-row">
         <div>
           <div class="setting-title">存储方式</div>
-          <div class="setting-sub">本机保存 · 页面 v17 · 清理数据前请先导出备份</div>
+          <div class="setting-sub">本机保存 · 页面 v18 · 清理数据前请先导出备份</div>
         </div>
       </div>
     </section>
@@ -1705,7 +1811,7 @@
 <div class="modal-backdrop" id="updateModal" hidden>
   <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="updateModalTitle">
     <span class="modal-badge">更新完成</span>
-    <h3 id="updateModalTitle">已更新到页面 v17</h3>
+    <h3 id="updateModalTitle">已更新到页面 v18</h3>
     <p class="modal-sub" id="updateModalSub">本次更新内容</p>
     <div id="updateModalBody"></div>
     <button id="updateModalOk" type="button" class="btn-primary">知道了</button>
