@@ -6,12 +6,14 @@
   var THEME_KEY = 'daily-savings-theme-v1';
   var MATERIAL_KEY = 'daily-savings-material-v1';
   var TRANSFER_KEY = 'daily-savings-transfer-v1';
+  var PLAN_KEY = 'daily-savings-plan-v1';
   var DRAFT_PREFIX = 'daily-savings-draft:';
   var WEEK = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
   var DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
   var STRIP_DAYS = 14;
-  var PAGE_VERSION = 21; // 与仓库 update.json 的 wwwVersion 保持一致
+  var PAGE_VERSION = 22; // 与仓库 update.json 的 wwwVersion 保持一致
   var chartView = 'day';
+  var planEditing = false;
   var filterYear = '';
   var filterMonth = '';
   var filterDay = '';
@@ -19,6 +21,7 @@
   var state = {
     rows: [],
     transferTodos: [],
+    plan: null,
     todayIns: [],
     todayOuts: [],
     formType: 'in',
@@ -519,6 +522,170 @@
     state.transferTodos = sortTransfers(out);
   }
 
+  /* ------------------------------ 存钱计划 ------------------------------ */
+
+  function sanitizePlan(raw) {
+    if (!raw || typeof raw !== 'object') { return null; }
+    var purpose = String(raw.purpose === undefined || raw.purpose === null ? '' : raw.purpose).replace(/\s+/g, ' ').trim().substring(0, 30);
+    if (!purpose) { return null; }
+    var target = Number(raw.target);
+    if (!isFinite(target) || target < 0.01) { return null; }
+    target = Math.round(target * 100) / 100;
+    var ts = Number(raw.updatedAt);
+    return { purpose: purpose, target: target, updatedAt: isFinite(ts) && ts > 0 ? ts : 0 };
+  }
+
+  function readPlan() {
+    try {
+      var raw = localStorage.getItem(PLAN_KEY);
+      if (!raw) { return null; }
+      return sanitizePlan(JSON.parse(raw));
+    } catch (err) {
+      return null;
+    }
+  }
+
+  function writePlan(plan) {
+    try {
+      if (plan) { localStorage.setItem(PLAN_KEY, JSON.stringify(plan)); }
+      else { localStorage.removeItem(PLAN_KEY); }
+      return true;
+    } catch (err) {
+      return false;
+    }
+  }
+
+  function fmtPlanPct(v) {
+    if (v >= 100) { return '100%'; }
+    if (v >= 10) { return Math.floor(v) + '%'; }
+    var t = Math.floor(v * 10) / 10;
+    return (t === Math.floor(t) ? String(t) : t.toFixed(1)) + '%';
+  }
+
+  // 计划完成度 = 当前存钱罐余额 / 目标金额（余额为负按 0 算，超出目标按 100% 封顶）
+  function renderPlan() {
+    var card = $('planCard');
+    if (!card) { return; }
+    var plan = state.plan;
+    var view = $('planView');
+    var empty = $('planEmpty');
+    var form = $('planForm');
+    var stateEl = $('planState');
+    if (!plan) {
+      if (stateEl) { stateEl.textContent = '未制定'; }
+      if (planEditing) { empty.hidden = true; view.hidden = true; form.hidden = false; }
+      else { view.hidden = true; form.hidden = true; empty.hidden = false; }
+      return;
+    }
+    if (planEditing) { empty.hidden = true; view.hidden = true; form.hidden = false; return; }
+    empty.hidden = true; form.hidden = true; view.hidden = false;
+
+    var total = Math.round(Number(state.total || 0) * 100) / 100;
+    var saved = Math.max(0, total);
+    var ratio = plan.target > 0 ? (saved / plan.target) * 100 : 0;
+    var done = total >= plan.target;
+    var capped = Math.max(0, Math.min(100, ratio));
+
+    $('planPurpose').textContent = plan.purpose;
+    $('planSaved').textContent = money(saved);
+    $('planTarget').textContent = money(plan.target);
+    var pctEl = $('planPct');
+    pctEl.textContent = done ? '100%' : fmtPlanPct(ratio);
+    pctEl.className = 'plan-pct num' + (done ? ' done' : '');
+    $('planBadge').hidden = !done;
+    var bar = $('planBar');
+    bar.className = 'plan-bar' + (done ? ' done' : '');
+    bar.setAttribute('aria-valuenow', String(Math.round(capped)));
+    $('planFill').style.width = capped.toFixed(1) + '%';
+    if (stateEl) { stateEl.textContent = done ? '已达成' : '进行中'; }
+    var sub = $('planSub');
+    sub.className = 'plan-sub' + (done ? ' done' : '');
+    if (done) {
+      var over = Math.round((total - plan.target) * 100) / 100;
+      sub.textContent = over > 0 ? '已达成目标，超出 ¥' + money(over) : '已达成目标';
+    } else {
+      var left = Math.round((plan.target - saved) * 100) / 100;
+      sub.textContent = '还差 ¥' + money(left);
+    }
+  }
+
+  function openPlanForm() {
+    planEditing = true;
+    var plan = state.plan;
+    $('planPurposeInput').value = plan ? plan.purpose : '';
+    $('planTargetInput').value = plan ? String(plan.target) : '';
+    $('planSaveBtn').textContent = plan ? '保存修改' : '保存计划';
+    renderPlan();
+  }
+
+  function closePlanForm() {
+    planEditing = false;
+    renderPlan();
+  }
+
+  function onPlanSubmit(e) {
+    if (e && e.preventDefault) { e.preventDefault(); }
+    var purpose = String($('planPurposeInput').value || '').replace(/\s+/g, ' ').trim().substring(0, 30);
+    if (!purpose) {
+      toast('请填写存钱目的');
+      $('planPurposeInput').focus();
+      return;
+    }
+    var raw = String($('planTargetInput').value || '').trim();
+    var val = Number(raw);
+    if (!raw || !isFinite(val) || val <= 0) {
+      toast('请输入大于 0 的目标金额');
+      $('planTargetInput').focus();
+      return;
+    }
+    if (val > 99999999) {
+      toast('目标金额太大了');
+      return;
+    }
+    val = Math.round(val * 100) / 100;
+    if (val < 0.01) {
+      toast('目标金额至少 0.01 元');
+      return;
+    }
+    var isNew = !state.plan;
+    var plan = { purpose: purpose, target: val, updatedAt: Date.now() };
+    if (!writePlan(plan)) {
+      toast('保存计划失败，请检查浏览器设置');
+      return;
+    }
+    state.plan = plan;
+    planEditing = false;
+    renderPlan();
+    toast(isNew ? '已制定存钱计划' : '已更新存钱计划');
+  }
+
+  function onPlanClear() {
+    if (!state.plan) { return; }
+    var ok = window.confirm('清除当前的存钱计划？');
+    if (!ok) { return; }
+    if (!writePlan(null)) {
+      toast('清除计划失败，请稍后重试');
+      return;
+    }
+    state.plan = null;
+    planEditing = false;
+    renderPlan();
+    toast('已清除存钱计划');
+  }
+
+  function setupPlan() {
+    var form = $('planForm');
+    if (form) { form.addEventListener('submit', onPlanSubmit); }
+    var nb = $('planNewBtn');
+    if (nb) { nb.addEventListener('click', openPlanForm); }
+    var eb = $('planEditBtn');
+    if (eb) { eb.addEventListener('click', openPlanForm); }
+    var cb = $('planCancelBtn');
+    if (cb) { cb.addEventListener('click', closePlanForm); }
+    var cl = $('planClearBtn');
+    if (cl) { cl.addEventListener('click', onPlanClear); }
+  }
+
   // 复制到剪贴板：优先 Clipboard API，失败退回隐藏 textarea + execCommand（WebView 兼容）。
   function legacyCopy(text) {
     var ta = document.createElement('textarea');
@@ -622,6 +789,7 @@
     }
     computeTotals(rows);
     reconcileTransfers(rows);
+    state.plan = readPlan();
     renderAll();
   }
 
@@ -1251,6 +1419,7 @@
     renderHistory();
     renderRecent();
     renderTransferCard();
+    renderPlan();
     updateFormState();
     prefillOnce();
   }
@@ -1359,7 +1528,8 @@
       app: '每日存钱罐',
       version: 1,
       exportedAt: new Date().toISOString(),
-      records: records
+      records: records,
+      plan: state.plan ? { purpose: state.plan.purpose, target: state.plan.target, updatedAt: state.plan.updatedAt } : null
     };
     var text = JSON.stringify(payload, null, 2);
     var name = '存钱记录-' + state.today + '.json';
@@ -1465,8 +1635,13 @@
       toast('备份文件里没有记录');
       return;
     }
+    var incomingPlan = (data && !Object.prototype.toString.call(data).match(/Array/)) ? sanitizePlan(data.plan) : null;
     var ok = window.confirm('导入 ' + incoming.length + ' 笔记录？会合并到本机记录，不会清空现有记录。');
     if (!ok) { return; }
+    if (incomingPlan) {
+      // 备份里带了存钱计划就一并恢复；写失败不阻断记录导入
+      if (writePlan(incomingPlan)) { state.plan = incomingPlan; }
+    }
     mergeImported(incoming);
   }
 
@@ -2076,6 +2251,7 @@
     setupChartAndFilter();
     setupUpdateEntry();
     setupReminder();
+    setupPlan();
 
     if (!storageAvailable()) {
       renderStrip({}, {}, {});
