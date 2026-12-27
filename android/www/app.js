@@ -8,7 +8,7 @@
   var WEEK = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
   var DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
   var STRIP_DAYS = 14;
-  var PAGE_VERSION = 10; // 与仓库 update.json 的 wwwVersion 保持一致
+  var PAGE_VERSION = 11; // 与仓库 update.json 的 wwwVersion 保持一致
   var chartView = 'day';
   var filterYear = '';
   var filterMonth = '';
@@ -36,6 +36,20 @@
     amber: { name: '暖杏', meta: '#a4561b' },
     ocean: { name: '静谧蓝', meta: '#165582' },
     night: { name: '墨夜', meta: '#153c30' }
+  };
+  // 与 Android 桌面图标（mipmap ic_launcher_{theme}）保持一致的配色
+  var THEME_ICONS = {
+    forest: { bg: '#1b6e54', coin: '#f4c76f', ring: '#e2ab45', ink: '#7a520c' },
+    amber: { bg: '#c9792f', coin: '#ffe6b8', ring: '#f2be6a', ink: '#7e4a12' },
+    ocean: { bg: '#2879b3', coin: '#fbe3b4', ring: '#ebc078', ink: '#765418' },
+    night: { bg: '#1f5644', coin: '#a8ecd0', ring: '#66cea6', ink: '#12503a' }
+  };
+  // 系统状态栏 / 导航栏底色（与各主题 --bg 一致）
+  var THEME_CHROME = {
+    forest: { bg: '#f2f5f3', dark: false },
+    amber: { bg: '#fbf6ee', dark: false },
+    ocean: { bg: '#f0f5fa', dark: false },
+    night: { bg: '#111917', dark: true }
   };
   var theme = { preset: 'forest', color: '' };
 
@@ -1206,18 +1220,49 @@
     try { localStorage.setItem(THEME_KEY, JSON.stringify(theme)); } catch (err) { /* 忽略 */ }
   }
 
+  function updateFavicon(icon) {
+    var link = $('themeFavicon');
+    if (!link) { return; }
+    var svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">'
+      + '<rect width="64" height="64" rx="15" fill="' + icon.bg + '"/>'
+      + '<circle cx="32" cy="32" r="19" fill="' + icon.coin + '" stroke="' + icon.ring + '" stroke-width="3"/>'
+      + '<text x="32" y="41" text-anchor="middle" font-family="Georgia,serif" font-size="24" font-weight="700" fill="' + icon.ink + '">\u00a5</text>'
+      + '</svg>';
+    link.setAttribute('href', 'data:image/svg+xml,' + encodeURIComponent(svg));
+  }
+
+  function hasAppIconBridge() {
+    return !!(window.AndroidBridge && typeof window.AndroidBridge.setAppIcon === 'function');
+  }
+
+  /** 通知原生层：切换桌面图标（预设主题）与系统栏配色。 */
+  function syncNativeTheme() {
+    var bridge = window.AndroidBridge;
+    if (!bridge) { return false; }
+    var iconOk = false;
+    if (typeof bridge.setAppIcon === 'function') {
+      try { bridge.setAppIcon(theme.preset); iconOk = true; } catch (err) { /* 忽略 */ }
+    }
+    if (typeof bridge.setWindowTheme === 'function') {
+      var ch = THEME_CHROME[theme.preset] || THEME_CHROME.forest;
+      try { bridge.setWindowTheme(ch.bg, ch.dark); } catch (err) { /* 忽略 */ }
+    }
+    return iconOk;
+  }
+
   function applyTheme() {
     var root = document.documentElement;
     var base = theme.preset;
     var customVars = [
       '--green', '--green-2', '--green-ink', '--chip-bg', '--chip-ink',
       '--nav-active-bg', '--toast-bg', '--hero-grad', '--hero-shadow',
-      '--btn-grad', '--btn-shadow'
+      '--btn-grad', '--btn-shadow', '--brand-mark-bg', '--brand-mark-ink'
     ];
     for (var i = 0; i < customVars.length; i++) { root.style.removeProperty(customVars[i]); }
     root.setAttribute('data-theme', base);
     var meta = document.querySelector('meta[name="theme-color"]');
     var metaColor = THEMES[base].meta;
+    var favicon = THEME_ICONS[base];
 
     if (theme.color) {
       var c = theme.color, dark = base === 'night';
@@ -1227,6 +1272,9 @@
       var hero1 = dark ? shade(c, -0.42) : shade(c, 0.18);
       var hero2 = dark ? shade(c, -0.58) : shade(c, -0.12);
       var hero3 = dark ? shade(c, -0.70) : shade(c, -0.42);
+      var markBg1 = dark ? shade(c, -0.30) : shade(c, 0.06);
+      var markBg2 = dark ? shade(c, -0.52) : shade(c, -0.34);
+      var markInk = luminance(shade(c, -0.35)) > 0.45 ? '#3d2a0a' : (dark ? '#c8f6e2' : '#ffe6b8');
       root.style.setProperty('--green', primary);
       root.style.setProperty('--green-2', bright);
       root.style.setProperty('--green-ink', (dark && luminance(c) > 0.45) ? '#0d2a1e' : '#fff');
@@ -1238,9 +1286,19 @@
       root.style.setProperty('--hero-shadow', '0 18px 34px -26px ' + rgba(shade(c, -0.45), .9));
       root.style.setProperty('--btn-grad', 'linear-gradient(180deg,' + (dark ? shade(c, -0.05) : shade(c, 0.10)) + ',' + (dark ? shade(c, -0.28) : shade(c, -0.20)) + ')');
       root.style.setProperty('--btn-shadow', rgba(shade(c, -0.25), .95));
+      root.style.setProperty('--brand-mark-bg', 'linear-gradient(150deg,' + markBg1 + ',' + markBg2 + ')');
+      root.style.setProperty('--brand-mark-ink', markInk);
       metaColor = dark ? '#153c30' : primary;
+      favicon = {
+        bg: markBg1,
+        coin: markInk,
+        ring: shade(c, dark ? -0.15 : 0.10),
+        ink: luminance(markInk) > 0.45 ? shade(c, -0.5) : '#ffe6b8'
+      };
     }
     if (meta) { meta.setAttribute('content', metaColor); }
+    updateFavicon(favicon);
+    syncNativeTheme();
   }
 
   function renderTheme() {
@@ -1270,7 +1328,7 @@
           writeTheme();
           applyTheme();
           renderTheme();
-          toast('已切换主题：' + THEMES[key].name);
+          toast('已切换主题：' + THEMES[key].name + (hasAppIconBridge() ? '，桌面图标已同步' : ''));
         });
       })(cards[i]);
     }
