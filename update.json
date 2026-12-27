@@ -1,8 +1,8 @@
 {
-  "wwwVersion": 2,
+  "wwwVersion": 3,
   "apkVersionCode": 3,
   "apkVersionName": "1.0.2",
   "apkTag": "v1.0.2",
   "apkAsset": "daily-savings-1.0.2.apk",
-  "notes": "新增应用内检查更新与页面热更新"
+  "notes": "14 天打卡图改版：金额柱高、今日标记、点击查当日金额"
 }
