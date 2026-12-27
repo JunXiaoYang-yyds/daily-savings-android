@@ -68,11 +68,12 @@ public class MainActivity extends Activity {
     private static final String CRASH_LOG = "last_crash.txt";
 
     /* ------------------------------ 应用内更新 ------------------------------ */
-    private static final int APK_VERSION_CODE = 3;
-    private static final String APK_VERSION_NAME = "1.0.2";
+    private static final int APK_VERSION_CODE = 4;
+    private static final String APK_VERSION_NAME = "1.0.3";
     private static final int BUILTIN_WWW_VERSION = 2;
     private static final String UPDATE_PREFS = "daily_savings_update";
     private static final String KEY_WWW_VERSION = "www_version";
+    private static final String KEY_NOTIFIED_WWW = "notified_www_version";
     private static final String REPO_API = "https://api.github.com/repos/JunXiaoYang-yyds/daily-savings-android/contents/";
     private static final String RAW_FALLBACK = "https://raw.githubusercontent.com/JunXiaoYang-yyds/daily-savings-android/main/";
     private static final String RELEASE_BASE = "https://github.com/JunXiaoYang-yyds/daily-savings-android/releases/download/";
@@ -80,6 +81,10 @@ public class MainActivity extends Activity {
 
     private WebView webView;
     private ValueCallback<Uri[]> pendingCallback;
+    private String pendingUpdateMsg;
+    private String pendingUpdateNotes;
+    private boolean pendingUpdateHasApk;
+    private int pendingUpdateWwwVer;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -151,6 +156,18 @@ public class MainActivity extends Activity {
             @Override
             public void onPageFinished(WebView view, String url) {
                 askNotificationPermissionIfNeeded();
+                // 热更 reload 完成后再通知页面，避免 evaluateJavascript 抢在旧文档卸载前丢失
+                if (pendingUpdateMsg != null) {
+                    String msg = pendingUpdateMsg;
+                    String notes = pendingUpdateNotes;
+                    boolean hasApk = pendingUpdateHasApk;
+                    int ver = pendingUpdateWwwVer;
+                    pendingUpdateMsg = null;
+                    pendingUpdateNotes = null;
+                    pendingUpdateHasApk = false;
+                    pendingUpdateWwwVer = 0;
+                    notifyPage(msg, hasApk, notes, ver);
+                }
             }
         });
 
@@ -193,6 +210,7 @@ public class MainActivity extends Activity {
             final String apkName = info.optString("apkVersionName", "");
             final String apkTag = info.optString("apkTag", "");
             final String apkAsset = info.optString("apkAsset", "");
+            final String notes = info.optString("notes", "");
             pendingApkUrl = (apkTag.length() > 0 && apkAsset.length() > 0)
                     ? RELEASE_BASE + apkTag + "/" + apkAsset : "";
 
@@ -202,23 +220,28 @@ public class MainActivity extends Activity {
                 if (pageChanged) {
                     getSharedPreferences(UPDATE_PREFS, MODE_PRIVATE).edit()
                             .putInt(KEY_WWW_VERSION, wwwVer).apply();
-                    runOnUiThread(new Runnable() {
-                        @Override
-                        public void run() {
-                            if (webView != null) {
-                                webView.reload();
-                            }
-                        }
-                    });
                 }
             }
 
-            final boolean changed = pageChanged;
             boolean apkNew = apkVer > APK_VERSION_CODE && pendingApkUrl.length() > 0;
-            if (apkNew) {
-                notifyPage("发现新版本 " + apkName + "，点「更新」一键安装", true);
-            } else if (changed) {
-                notifyPage("页面已更新到最新版", false);
+            if (pageChanged) {
+                // 先排好提示，再 reload；onPageFinished 在新页面就绪后投递更新总结
+                pendingUpdateMsg = apkNew
+                        ? ("发现新版本 " + apkName + "，点「更新」一键安装") : "页面已更新到最新版";
+                pendingUpdateNotes = notes;
+                pendingUpdateHasApk = apkNew;
+                pendingUpdateWwwVer = wwwVer;
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (webView != null) {
+                            webView.reload();
+                        }
+                    }
+                });
+                postUpdateNotification(wwwVer, notes);
+            } else if (apkNew) {
+                notifyPage("发现新版本 " + apkName + "，点「更新」一键安装", true, notes, wwwVer);
             } else if (manual) {
                 notifyPage("已是最新版本（" + APK_VERSION_NAME + "）", false);
             }
@@ -305,8 +328,56 @@ public class MainActivity extends Activity {
     }
 
     private void notifyPage(final String msg, final boolean hasApkUpdate) {
+        notifyPage(msg, hasApkUpdate, "", 0);
+    }
+
+    /** 把更新结果与本次更新内容摘要传给页面。 */
+    private void notifyPage(final String msg, final boolean hasApkUpdate,
+                            final String notes, final int wwwVer) {
         evalJs("window.__dsOnUpdate && window.__dsOnUpdate("
-                + JSONObject.quote(msg) + "," + (hasApkUpdate ? "true" : "false") + ")");
+                + JSONObject.quote(msg) + ","
+                + (hasApkUpdate ? "true" : "false") + ","
+                + JSONObject.quote(notes == null ? "" : notes) + ","
+                + wwwVer + ")");
+    }
+
+    /** 热更完成后发系统通知栏提醒，总结本次更新内容（同一页面版本只通知一次）。 */
+    private void postUpdateNotification(int wwwVer, String notes) {
+        try {
+            SharedPreferences sp = getSharedPreferences(UPDATE_PREFS, MODE_PRIVATE);
+            if (sp.getInt(KEY_NOTIFIED_WWW, 0) >= wwwVer) {
+                return;
+            }
+            ensureChannel(this);
+            Intent open = new Intent(this, MainActivity.class);
+            open.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+            if (Build.VERSION.SDK_INT >= 23) {
+                flags |= PendingIntent.FLAG_IMMUTABLE;
+            }
+            PendingIntent pi = PendingIntent.getActivity(this, 0, open, flags);
+            String clean = notes == null ? "" : notes.trim().replace("\r", "").replace("\n", " ");
+            String summary = clean.length() > 110 ? clean.substring(0, 110) + "…" : clean;
+            android.app.Notification.Builder b;
+            if (Build.VERSION.SDK_INT >= 26) {
+                b = new android.app.Notification.Builder(this, NOTIF_CHANNEL_ID);
+            } else {
+                b = new android.app.Notification.Builder(this);
+                b.setPriority(android.app.Notification.PRIORITY_DEFAULT);
+            }
+            b.setSmallIcon(android.R.drawable.ic_dialog_info)
+                    .setContentTitle("每日存钱罐已更新 · 页面 v" + wwwVer)
+                    .setContentText(summary.length() > 0 ? summary : "打开 App 查看本次更新内容")
+                    .setContentIntent(pi)
+                    .setAutoCancel(true)
+                    .setStyle(new android.app.Notification.BigTextStyle().bigText(
+                            clean.length() > 0 ? clean : "打开 App 查看本次更新内容"));
+            android.app.NotificationManager nm =
+                    (android.app.NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+            nm.notify(1002, b.build());
+            sp.edit().putInt(KEY_NOTIFIED_WWW, wwwVer).apply();
+        } catch (Throwable ignored) {
+        }
     }
 
     /** 页面「更新」按钮调用：下载新 APK 并拉起系统安装界面（只需点一次「安装」）。 */
