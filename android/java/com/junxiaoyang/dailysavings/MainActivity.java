@@ -50,6 +50,7 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 
+import java.util.Calendar;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -68,9 +69,9 @@ public class MainActivity extends Activity {
     private static final String CRASH_LOG = "last_crash.txt";
 
     /* ------------------------------ 应用内更新 ------------------------------ */
-    private static final int APK_VERSION_CODE = 4;
-    private static final String APK_VERSION_NAME = "1.0.3";
-    private static final int BUILTIN_WWW_VERSION = 2;
+    private static final int APK_VERSION_CODE = 5;
+    private static final String APK_VERSION_NAME = "1.0.4";
+    private static final int BUILTIN_WWW_VERSION = 9;
     private static final String UPDATE_PREFS = "daily_savings_update";
     private static final String KEY_WWW_VERSION = "www_version";
     private static final String KEY_NOTIFIED_WWW = "notified_www_version";
@@ -642,6 +643,50 @@ public class MainActivity extends Activity {
                 }
             });
         }
+
+        /** 页面保存自定义提醒：写入偏好并重排闹钟。 */
+        @JavascriptInterface
+        public void setReminder(final boolean enabled, final int hour, final int minute) {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    NotificationHelper.saveReminder(MainActivity.this, enabled, hour, minute);
+                    ReminderReceiver.schedule(MainActivity.this);
+                    Calendar now = Calendar.getInstance();
+                    int cur = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE);
+                    int target = NotificationHelper.getHour(MainActivity.this) * 60
+                            + NotificationHelper.getMinute(MainActivity.this);
+                    if (enabled && cur >= target) {
+                        NotificationHelper.markShown(MainActivity.this);
+                    }
+                    toast(enabled
+                            ? ("已设置每天 " + pad2(NotificationHelper.getHour(MainActivity.this))
+                                + ":" + pad2(NotificationHelper.getMinute(MainActivity.this)) + " 提醒")
+                            : "已关闭每日提醒");
+                }
+            });
+        }
+
+        /** 读取当前提醒设置，供页面回填。 */
+        @JavascriptInterface
+        public String getReminder() {
+            return NotificationHelper.reminderJson(MainActivity.this);
+        }
+
+        /** 用户开启提醒时主动申请通知权限（Android 13+）。 */
+        @JavascriptInterface
+        public void requestNotificationPermission() {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    askNotificationPermissionIfNeeded();
+                }
+            });
+        }
+    }
+
+    private static String pad2(int n) {
+        return n < 10 ? "0" + n : String.valueOf(n);
     }
 
     private void doSaveBackup(String json, String fileName) {
