@@ -1167,13 +1167,14 @@
   .amount-field{ display:flex; align-items:center; gap:4px; padding:2px 0 6px; border-bottom:1.5px solid var(--line); transition:border-color .2s; }
   .amount-field:focus-within{ border-color:var(--green-2); }
   .amount-symbol{ font-family:Georgia,serif; font-size:22px; color:var(--amount-sym); line-height:1; }
-  #amountInput{
+  #amountInput, #quickAmount{
     flex:1; min-width:0; width:100%; border:0; outline:0; background:transparent; padding:0;
     font-family:Georgia,"Times New Roman","Songti SC",serif; font-size:30px; font-weight:700; color:var(--ink);
     -moz-appearance:textfield;
   }
-  #amountInput::placeholder{ color:var(--ph-amount); font-weight:500; }
-  #amountInput::-webkit-outer-spin-button,#amountInput::-webkit-inner-spin-button{ -webkit-appearance:none; margin:0; }
+  #amountInput::placeholder, #quickAmount::placeholder{ color:var(--ph-amount); font-weight:500; }
+  #amountInput::-webkit-outer-spin-button,#amountInput::-webkit-inner-spin-button,
+  #quickAmount::-webkit-outer-spin-button,#quickAmount::-webkit-inner-spin-button{ -webkit-appearance:none; margin:0; }
   .chips{ display:flex; flex-wrap:wrap; gap:6px; margin:8px 0 10px; }
   .chip{
     font-size:12.5px; font-weight:600; color:var(--chip-ink-2); cursor:pointer;
@@ -1490,6 +1491,29 @@
   :root[data-material="glass"] .month-cell,
   :root[data-material="glass"] .sheet-arrow{ background:var(--glass-surface-2); border-color:var(--glass-border); }
 
+  /* ---------- 随手快捷记账 ---------- */
+  .quick-fab{
+    position:fixed; z-index:25; right:max(16px, calc(50% - 246px));
+    bottom:calc(82px + env(safe-area-inset-bottom,0px));
+    display:flex; align-items:center; gap:6px; padding:11px 16px;
+    border:var(--border-w) var(--border-style) transparent; border-radius:999px; cursor:pointer;
+    color:var(--green-ink); background:linear-gradient(135deg,var(--green),var(--gold));
+    font-size:13.5px; font-weight:750; letter-spacing:.2px;
+    box-shadow:0 12px 26px -10px var(--toast-shadow);
+    transition:transform .16s,box-shadow .16s;
+  }
+  .quick-fab:active{ transform:scale(.95); }
+  .quick-fab svg{ width:17px; height:17px; stroke:currentColor; fill:none; stroke-width:2.4; stroke-linecap:round; }
+  :root[data-material="glass"] .quick-fab{
+    background:var(--glass-hero); border-color:var(--glass-border); color:var(--ink);
+    backdrop-filter:blur(16px) saturate(1.6); -webkit-backdrop-filter:blur(16px) saturate(1.6);
+  }
+  .quick-amt-row{ display:flex; flex-wrap:wrap; gap:7px; margin-top:10px; }
+  .quick-amt-chip{ padding:6px 12px; font-size:12.5px; }
+  .quick-cats{ display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px 4px; padding:12px 0 4px; }
+  .quick-cat-btn .cat-badge{ width:38px; height:38px; font-size:14px; }
+  .quick-more-btn{ margin-top:8px; }
+
   /* ---------- bottom nav ---------- */
   .bottom-nav{
     position:fixed; left:50%; bottom:0; transform:translateX(-50%);
@@ -1510,7 +1534,7 @@
 
   /* ---------- toast ---------- */
   .toast{
-    position:fixed; left:50%; bottom:calc(84px + env(safe-area-inset-bottom,0px)); transform:translate(-50%,10px); z-index:30;
+    position:fixed; left:50%; bottom:calc(132px + env(safe-area-inset-bottom,0px)); transform:translate(-50%,10px); z-index:30;
     max-width:80vw; padding:10px 18px; border-radius:var(--radius-tag); font-size:12.5px; font-weight:600;
     color:#fff; background:var(--toast-bg); box-shadow:0 12px 26px -14px var(--toast-shadow);
     opacity:0; pointer-events:none; transition:opacity .2s,transform .2s; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
@@ -2118,13 +2142,18 @@
       <div class="setting-row">
         <div>
           <div class="setting-title">存储方式</div>
-          <div class="setting-sub">本机保存 · 页面 v24 · 清理数据前请先导出备份</div>
+          <div class="setting-sub">本机保存 · 页面 v25 · 清理数据前请先导出备份</div>
         </div>
       </div>
     </section>
   </section>
 
 </div>
+
+<button type="button" class="quick-fab" id="quickFab" aria-label="随手快捷记账">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+  <span>随手记</span>
+</button>
 
 <nav class="bottom-nav" aria-label="主导航">
   <button type="button" class="nav-btn active" data-tab="home" aria-current="page">
@@ -2150,6 +2179,30 @@
 </nav>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<div class="sheet-backdrop" id="quickSheet" hidden>
+  <div class="sheet-card" role="dialog" aria-modal="true" aria-label="随手快捷记账">
+    <div class="sheet-head">
+      <div class="sheet-tabs" id="quickTypeTabs">
+        <button type="button" class="sheet-tab active" data-ltype="out">支出</button>
+        <button type="button" class="sheet-tab" data-ltype="in">收入</button>
+      </div>
+      <button type="button" class="sheet-cancel" id="quickCancel">取消</button>
+    </div>
+    <form id="quickForm" autocomplete="off" novalidate>
+      <div class="amount-field" style="margin-top:12px">
+        <span class="amount-symbol">¥</span>
+        <input id="quickAmount" name="amount" type="number" inputmode="decimal" step="0.01" min="0.01" placeholder="0.00" aria-label="随手记金额">
+      </div>
+      <div class="quick-amt-row" id="quickAmounts"></div>
+      <span class="field-label" style="margin-top:12px">选个分类</span>
+      <div class="quick-cats" id="quickCats"></div>
+      <button type="button" class="btn-ghost quick-more-btn" id="quickMoreCatBtn">更多分类</button>
+      <input id="quickNote" name="note" type="text" maxlength="60" class="text-input" placeholder="备注（可不填）" aria-label="随手记备注">
+      <button type="submit" class="btn-primary" id="quickSaveBtn">记一笔支出</button>
+    </form>
+  </div>
+</div>
 
 <div class="sheet-backdrop" id="ledgerCatSheet" hidden>
   <div class="sheet-card" role="dialog" aria-modal="true" aria-label="选择记账分类">
@@ -2180,7 +2233,7 @@
 <div class="modal-backdrop" id="updateModal" hidden>
   <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="updateModalTitle">
     <span class="modal-badge">更新完成</span>
-    <h3 id="updateModalTitle">已更新到页面 v24</h3>
+    <h3 id="updateModalTitle">已更新到页面 v25</h3>
     <p class="modal-sub" id="updateModalSub">本次更新内容</p>
     <div id="updateModalBody"></div>
     <button id="updateModalOk" type="button" class="btn-primary">知道了</button>
