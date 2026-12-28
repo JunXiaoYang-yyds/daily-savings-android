@@ -15,7 +15,7 @@
   var MODE_UNIT = { day: '天', week: '周', month: '月' };
   var MODE_THIS = { day: '今天', week: '本周', month: '本月' };
   var MODE_NAME = { day: '每天存', week: '每周存', month: '每月存' };
-  var PAGE_VERSION = 27; // 与仓库 update.json 的 wwwVersion 保持一致
+  var PAGE_VERSION = 28; // 与仓库 update.json 的 wwwVersion 保持一致
   var chartView = 'day';
   var planEditing = false;
   var filterYear = '';
@@ -2749,7 +2749,7 @@
     }
     if (summary) { summary.textContent = '总计 ¥' + money(total) + ' · 平均值 ¥' + money(total / keys.length); }
     if (period) { period.textContent = ledger.view === 'week' ? '近 7 天' : (ledger.view === 'month' ? '近 12 个月' : '近 6 年'); }
-    var color = ledger.filterType === 'in' ? 'var(--green)' : 'var(--red)';
+    var color = ledger.filterType === 'in' ? 'var(--inc)' : 'var(--exp)';
     var W = 320, H = 116, padL = 10, padR = 10, padT = 14, padB = 24;
     var plotW = W - padL - padR, plotH = H - padT - padB;
     var scaleMax = max > 0 ? max : 1;
