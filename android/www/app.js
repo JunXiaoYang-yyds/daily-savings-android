@@ -7,16 +7,21 @@
   var MATERIAL_KEY = 'daily-savings-material-v1';
   var TRANSFER_KEY = 'daily-savings-transfer-v1';
   var PLAN_KEY = 'daily-savings-plan-v1';
+  var MODE_KEY = 'daily-savings-mode-v1';
   var DRAFT_PREFIX = 'daily-savings-draft:';
   var WEEK = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
   var DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
   var STRIP_DAYS = 14;
-  var PAGE_VERSION = 26; // 与仓库 update.json 的 wwwVersion 保持一致
+  var MODE_UNIT = { day: '天', week: '周', month: '月' };
+  var MODE_THIS = { day: '今天', week: '本周', month: '本月' };
+  var MODE_NAME = { day: '每天存', week: '每周存', month: '每月存' };
+  var PAGE_VERSION = 27; // 与仓库 update.json 的 wwwVersion 保持一致
   var chartView = 'day';
   var planEditing = false;
   var filterYear = '';
   var filterMonth = '';
   var filterDay = '';
+  var filterWeek = '';
 
   var state = {
     rows: [],
@@ -31,6 +36,7 @@
     month: 0,
     monthIn: 0,
     monthOut: 0,
+    mode: 'day',
     today: '',
     limit: 10,
     submitting: false,
@@ -252,6 +258,97 @@
     toastNode.classList.add('show');
     if (toastTimer) { clearTimeout(toastTimer); }
     toastTimer = setTimeout(function () { toastNode.classList.remove('show'); }, 2400);
+  }
+
+  /* ------------------------------ 存钱模式（每天 / 每周 / 每月） ------------------------------ */
+
+  function sanitizeMode(v) { return v === 'week' || v === 'month' ? v : 'day'; }
+
+  function readMode() {
+    try { return sanitizeMode(localStorage.getItem(MODE_KEY)); } catch (err) { return 'day'; }
+  }
+
+  function writeMode(m) {
+    try { localStorage.setItem(MODE_KEY, sanitizeMode(m)); } catch (err) { /* 忽略 */ }
+  }
+
+  // 周一为一周起点
+  function weekStartKey(day) {
+    var wd = parseKey(day).getDay();
+    return shiftKey(day, wd === 0 ? -6 : 1 - wd);
+  }
+
+  function prevMonthKey(ym) {
+    var y = Number(ym.substring(0, 4));
+    var m = Number(ym.substring(5, 7)) - 1;
+    if (m < 1) { m = 12; y -= 1; }
+    return y + '-' + pad2(m);
+  }
+
+  // 把某天映射到所在周期的 key：天 = YYYY-MM-DD，周 = 周一日期，月 = YYYY-MM
+  function periodKeyOf(day, mode) {
+    if (mode === 'week') { return weekStartKey(day); }
+    if (mode === 'month') { return day.substring(0, 7); }
+    return day;
+  }
+
+  function periodPrev(key, mode) {
+    if (mode === 'week') { return shiftKey(key, -7); }
+    if (mode === 'month') { return prevMonthKey(key); }
+    return shiftKey(key, -1);
+  }
+
+  function periodNext(key, mode) {
+    if (mode === 'week') { return shiftKey(key, 7); }
+    if (mode === 'month') { return nextMonth(key); }
+    return shiftKey(key, 1);
+  }
+
+  function computePeriodStreak(periodSet, todayKey, mode) {
+    var cursor = todayKey;
+    if (!periodSet[cursor]) {
+      cursor = periodPrev(todayKey, mode);
+      if (!periodSet[cursor]) { return 0; }
+    }
+    var count = 0;
+    while (periodSet[cursor]) {
+      count += 1;
+      cursor = periodPrev(cursor, mode);
+    }
+    return count;
+  }
+
+  // keys 需按周期升序
+  function computePeriodBest(keys, mode) {
+    var best = 0;
+    var run = 0;
+    var prev = '';
+    for (var i = 0; i < keys.length; i++) {
+      var k = keys[i];
+      run = (prev && periodNext(prev, mode) === k) ? run + 1 : 1;
+      if (run > best) { best = run; }
+      prev = k;
+    }
+    return best;
+  }
+
+  function stripTitle(key, mode) {
+    if (mode === 'month') {
+      return key.substring(0, 4) + '年' + Number(key.substring(5, 7)) + '月';
+    }
+    var start = key;
+    var end = key;
+    if (mode === 'week') { end = shiftKey(key, 6); }
+    var ds = parseKey(start), de = parseKey(end);
+    var label = (ds.getMonth() + 1) + '月' + ds.getDate() + '日';
+    if (mode === 'week') { label += '–' + (de.getMonth() + 1) + '月' + de.getDate() + '日'; }
+    return label;
+  }
+
+  function stripStartLabel(key, mode) {
+    if (mode === 'month') { return key.substring(2, 4) + '/' + Number(key.substring(5, 7)); }
+    var d = parseKey(key);
+    return (d.getMonth() + 1) + '/' + d.getDate();
   }
 
   /* ------------------------------ 连续天数计算 ------------------------------ */
@@ -795,20 +892,36 @@
 
   /* ------------------------------ 渲染 ------------------------------ */
 
-  // 柱高按 14 天内单日净额绝对值归一化；净取出显示砖红，未存的日子留一根矮底座。
+  // 柱高按最近 N 个周期净额绝对值归一化；净取出显示砖红，无记录的周期留一根矮底座。
+  // day：近 14 天；week：近 12 周；month：近 12 月。
   function renderStrip(daySet, inMap, outMap) {
+    var mode = state.mode || 'day';
+    var unit = MODE_UNIT[mode];
+    var len = mode === 'day' ? STRIP_DAYS : 12;
     var strip = $('strip');
     clearNode(strip);
+    var keys = [];
+    var i, key;
+    if (mode === 'day') {
+      for (i = len - 1; i >= 0; i--) { keys.push(shiftKey(state.today, -i)); }
+    } else if (mode === 'week') {
+      var ws = weekStartKey(state.today);
+      for (i = len - 1; i >= 0; i--) { keys.push(shiftKey(ws, -7 * i)); }
+    } else {
+      var cur = state.today.substring(0, 7);
+      for (i = 0; i < len; i++) { keys.unshift(cur); cur = prevMonthKey(cur); }
+    }
     var max = 0;
-    var i, key, net, abs;
-    for (i = 0; i < STRIP_DAYS; i++) {
-      key = shiftKey(state.today, -i);
+    var net, abs;
+    for (i = 0; i < keys.length; i++) {
+      key = keys[i];
       abs = Math.abs((inMap[key] || 0) - (outMap[key] || 0));
       if (abs > max) { max = abs; }
     }
+    var todayKey = periodKeyOf(state.today, mode);
     var hit = 0;
-    for (i = STRIP_DAYS - 1; i >= 0; i--) {
-      key = shiftKey(state.today, -i);
+    for (i = 0; i < keys.length; i++) {
+      key = keys[i];
       var got = inMap[key] || 0;
       var took = outMap[key] || 0;
       net = got - took;
@@ -822,16 +935,21 @@
         cell.className = 'on' + (net < 0 ? ' is-out' : '');
       }
       cell.style.height = h.toFixed(1) + 'px';
-      if (key === state.today) { cell.className = (cell.className ? cell.className + ' ' : '') + 'today'; }
-      cell.title = key + (has ? ' · 存 ¥' + money(got) + ' / 取 ¥' + money(took) : ' · 未存');
+      if (key === todayKey) { cell.className = (cell.className ? cell.className + ' ' : '') + 'today'; }
+      cell.title = stripTitle(key, mode) + (has ? ' · 存 ¥' + money(got) + ' / 取 ¥' + money(took) : ' · 未存');
       cell.setAttribute('data-day', key);
       cell.setAttribute('data-amount', has ? money(net) : '');
       strip.appendChild(cell);
     }
-    if (hit === 0) { strip.appendChild(el('em', 'heat-hint', '还没有记录，今天存第一笔吧')); }
-    $('heatCount').textContent = hit + ' / ' + STRIP_DAYS + ' 天';
-    var first = parseKey(shiftKey(state.today, -(STRIP_DAYS - 1)));
-    $('heatStart').textContent = (first.getMonth() + 1) + '/' + first.getDate();
+    if (hit === 0) {
+      var hint = mode === 'day' ? '还没有记录，今天存第一笔吧'
+        : (mode === 'week' ? '还没有记录，本周存第一笔吧' : '还没有记录，本月存第一笔吧');
+      strip.appendChild(el('em', 'heat-hint', hint));
+    }
+    $('heatCount').textContent = hit + ' / ' + keys.length + ' ' + unit;
+    $('heatStart').textContent = stripStartLabel(keys[0], mode);
+    if ($('heatTitle')) { $('heatTitle').textContent = mode === 'day' ? '最近 14 天' : (mode === 'week' ? '最近 12 周' : '最近 12 月'); }
+    if ($('heatNow')) { $('heatNow').textContent = MODE_THIS[mode]; }
   }
 
   function onStripTap(e) {
@@ -839,10 +957,10 @@
     var t = e.target || e.srcElement;
     while (t && t !== strip && String(t.tagName).toLowerCase() !== 'i') { t = t.parentNode; }
     if (!t || t === strip) { return; }
-    var day = t.getAttribute('data-day') || '';
+    var key = t.getAttribute('data-day') || '';
     var value = t.getAttribute('data-amount');
-    var d = parseKey(day);
-    toast((d.getMonth() + 1) + '月' + d.getDate() + '日 · ' + (value ? '净 ¥' + value : '还没存'));
+    var mode = state.mode || 'day';
+    toast(stripTitle(key, mode) + ' · ' + (value ? '净 ¥' + value : '还没存'));
   }
 
   /* ------------------------------ 日/月/年柱状图 ------------------------------ */
@@ -850,8 +968,11 @@
   function aggregate(rows, mode) {
     var res = { inC: {}, outC: {} };
     for (var i = 0; i < rows.length; i++) {
-      var key = mode === 'day' ? rows[i].day
-        : (mode === 'month' ? rows[i].day.substring(0, 7) : rows[i].day.substring(0, 4));
+      var key;
+      if (mode === 'day') { key = rows[i].day; }
+      else if (mode === 'week') { key = weekStartKey(rows[i].day); }
+      else if (mode === 'month') { key = rows[i].day.substring(0, 7); }
+      else { key = rows[i].day.substring(0, 4); }
       var bucket = rows[i].type === 'out' ? res.outC : res.inC;
       bucket[key] = (bucket[key] || 0) + centsOf(rows[i].amount);
     }
@@ -874,7 +995,7 @@
       for (k in maps[mi]) {
         if (!Object.prototype.hasOwnProperty.call(maps[mi], k) || seen[k]) { continue; }
         seen[k] = true;
-        if (mode === 'month') {
+        if (mode === 'month' || mode === 'week') {
           if (!first || k < first) { first = k; }
         } else if (mode === 'year') {
           y = Number(k);
@@ -886,11 +1007,14 @@
       }
     }
     if (mode === 'day') { keys.sort(); return keys; }
-    if (mode === 'month' && first) {
-      end = today.substring(0, 7);
+    if ((mode === 'month' || mode === 'week') && first) {
+      end = mode === 'week' ? weekStartKey(today) : today.substring(0, 7);
       if (end < first) { end = first; }
       cur = first;
-      while (cur <= end) { keys.push(cur); cur = nextMonth(cur); }
+      while (cur <= end) {
+        keys.push(cur);
+        cur = mode === 'week' ? shiftKey(cur, 7) : nextMonth(cur);
+      }
     } else if (mode === 'year' && y0) {
       end = Number(today.substring(0, 4));
       if (end > y1) { y1 = end; }
@@ -906,13 +1030,14 @@
   }
 
   function barLabel(key, mode) {
-    if (mode === 'day') { return Number(key.substring(5, 7)) + '/' + Number(key.substring(8, 10)); }
+    if (mode === 'day' || mode === 'week') { return Number(key.substring(5, 7)) + '/' + Number(key.substring(8, 10)); }
     if (mode === 'month') { return key.substring(2, 4) + '/' + key.substring(5, 7); }
     return key;
   }
 
   function isBarSelected(key) {
     if (chartView === 'day') { return key === filterDay; }
+    if (chartView === 'week') { return key === filterWeek; }
     if (chartView === 'month') { return key === filterYear + '-' + filterMonth && !!(filterYear && filterMonth); }
     return key === filterYear && !!filterYear;
   }
@@ -939,11 +1064,11 @@
     clearNode(summary);
     if (legend) { legend.hidden = !keys.length; }
     if (!keys.length) {
-      summary.textContent = '存下第一笔后，这里会出现按天 / 按月 / 按年的柱状图';
+      summary.textContent = '存下第一笔后，这里会出现按天 / 按周 / 按月 / 按年的柱状图';
       body.appendChild(el('div', 'chart-empty', '暂无数据'));
       return;
     }
-    var unit = chartView === 'day' ? '天' : (chartView === 'month' ? '个月' : '年');
+    var unit = chartView === 'day' ? '天' : (chartView === 'week' ? '周' : (chartView === 'month' ? '个月' : '年'));
     summary.appendChild(document.createTextNode('有记录 ' + hit + ' ' + unit));
     summary.appendChild(document.createTextNode(' · 存入 '));
     summary.appendChild(el('b', '', '¥' + money(inTotal / 100)));
@@ -954,6 +1079,8 @@
     summary.appendChild(document.createTextNode(' · 净存 ¥' + money((inTotal - outTotal) / 100)));
     if (chartView === 'month' && hit > 0) {
       summary.appendChild(document.createTextNode(' · 月均 ¥' + money(Math.round((inTotal - outTotal) / hit) / 100)));
+    } else if (chartView === 'week' && hit > 0) {
+      summary.appendChild(document.createTextNode(' · 周均 ¥' + money(Math.round((inTotal - outTotal) / hit) / 100)));
     }
     var scroll = el('div', 'chart-scroll');
     var bars = el('div', 'chart-bars');
@@ -1001,22 +1128,81 @@
       filterYear = key.substring(0, 4);
       filterMonth = key.substring(5, 7);
       filterDay = key;
+      filterWeek = '';
+    } else if (chartView === 'week') {
+      filterYear = '';
+      filterMonth = '';
+      filterDay = '';
+      filterWeek = key;
     } else if (chartView === 'month') {
       filterYear = key.substring(0, 4);
       filterMonth = key.substring(5, 7);
       filterDay = '';
+      filterWeek = '';
     } else {
       filterYear = key;
       filterMonth = '';
       filterDay = '';
+      filterWeek = '';
     }
     renderChart();
     renderHistory();
     var label = chartView === 'day'
       ? (Number(key.substring(5, 7)) + '月' + Number(key.substring(8, 10)) + '日')
-      : (chartView === 'month' ? (filterYear + '年' + Number(filterMonth) + '月') : (key + '年'));
+      : (chartView === 'week' ? stripTitle(key, 'week')
+        : (chartView === 'month' ? (filterYear + '年' + Number(filterMonth) + '月') : (key + '年')));
     toast(label + ' · ¥' + amt);
     switchTab('records');
+  }
+
+  /* ------------------------------ 存钱模式切换 ------------------------------ */
+
+  function modeOfChartView(mode) {
+    return mode === 'week' ? 'week' : (mode === 'month' ? 'month' : 'day');
+  }
+
+  function renderModeTabs() {
+    var mode = state.mode || 'day';
+    var btns = document.querySelectorAll('#modeTabs .seg-btn');
+    for (var i = 0; i < btns.length; i++) {
+      var on = btns[i].getAttribute('data-mode') === mode;
+      btns[i].className = on ? 'seg-btn active' : 'seg-btn';
+      btns[i].setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
+    var pill = $('statsModePill');
+    if (pill) { pill.textContent = MODE_NAME[mode]; }
+  }
+
+  function syncChartTabs() {
+    var tabs = document.querySelectorAll('#chartTabs .seg-btn');
+    for (var i = 0; i < tabs.length; i++) {
+      var on = tabs[i].getAttribute('data-view') === chartView;
+      tabs[i].className = on ? 'seg-btn active' : 'seg-btn';
+      tabs[i].setAttribute('aria-selected', on ? 'true' : 'false');
+    }
+  }
+
+  function setMode(m) {
+    m = sanitizeMode(m);
+    if ((state.mode || 'day') === m) { return; }
+    state.mode = m;
+    writeMode(m);
+    chartView = modeOfChartView(m);
+    renderModeTabs();
+    syncChartTabs();
+    renderSummary();
+    renderChart();
+    updateFormState();
+    toast('已切换为' + MODE_NAME[m] + '模式，统计按' + MODE_UNIT[m] + '展示');
+  }
+
+  function setupMode() {
+    var btns = document.querySelectorAll('#modeTabs .seg-btn');
+    for (var i = 0; i < btns.length; i++) {
+      (function (btn) {
+        btn.addEventListener('click', function () { setMode(btn.getAttribute('data-mode')); });
+      })(btns[i]);
+    }
   }
 
   function renderFilterBar() {
@@ -1051,8 +1237,14 @@
     }
     selM.value = filterMonth;
     var clear = $('filterClear');
-    clear.hidden = !(filterYear || filterMonth || filterDay);
-    clear.textContent = filterDay ? (filterDay + ' ×') : '清除筛选';
+    clear.hidden = !(filterYear || filterMonth || filterDay || filterWeek);
+    if (filterDay) {
+      clear.textContent = filterDay + ' ×';
+    } else if (filterWeek) {
+      clear.textContent = stripStartLabel(filterWeek, 'week') + '–' + stripStartLabel(shiftKey(filterWeek, 6), 'week') + ' ×';
+    } else {
+      clear.textContent = '清除筛选';
+    }
   }
 
   function setupChartAndFilter() {
@@ -1074,12 +1266,14 @@
     $('filterYear').addEventListener('change', function () {
       filterYear = this.value;
       filterDay = '';
+      filterWeek = '';
       renderChart();
       renderHistory();
     });
     $('filterMonth').addEventListener('change', function () {
       filterMonth = this.value;
       filterDay = '';
+      filterWeek = '';
       renderChart();
       renderHistory();
     });
@@ -1087,12 +1281,16 @@
       filterYear = '';
       filterMonth = '';
       filterDay = '';
+      filterWeek = '';
       renderChart();
       renderHistory();
     });
   }
 
   function renderSummary() {
+    var mode = state.mode || 'day';
+    var unit = MODE_UNIT[mode];
+    var thisLabel = MODE_THIS[mode];
     var daySet = {};
     var inMap = {};
     var outMap = {};
@@ -1106,23 +1304,48 @@
         inMap[row.day] = (inMap[row.day] || 0) + centsOf(row.amount) / 100;
       }
     }
-    var keys = Object.keys(daySet).sort();
-    var days = keys.length;
-    var streak = computeStreak(daySet, state.today);
-    var best = computeBest(keys);
-    var todayIn = inMap[state.today] || 0;
-    var todayOut = outMap[state.today] || 0;
-    var inN = state.todayIns.length;
-    var outN = state.todayOuts.length;
+    // 按当前存钱模式把每日记录归入所在周期（天 / 周 / 月）
+    var periodSet = {};
+    var pIn = {};
+    var pOut = {};
+    var dk;
+    for (dk in daySet) {
+      if (!Object.prototype.hasOwnProperty.call(daySet, dk)) { continue; }
+      var pk = periodKeyOf(dk, mode);
+      periodSet[pk] = true;
+      var ig = inMap[dk] || 0;
+      var og = outMap[dk] || 0;
+      if (ig) { pIn[pk] = (pIn[pk] || 0) + ig; }
+      if (og) { pOut[pk] = (pOut[pk] || 0) + og; }
+    }
+    var keys = Object.keys(periodSet).sort();
+    var count = keys.length;
+    var todayKey = periodKeyOf(state.today, mode);
+    var streak = computePeriodStreak(periodSet, todayKey, mode);
+    var best = computePeriodBest(keys, mode);
+    var todayIn = pIn[todayKey] || 0;
+    var todayOut = pOut[todayKey] || 0;
+    var inN = 0;
+    var outN = 0;
+    for (i = 0; i < state.rows.length; i++) {
+      row = state.rows[i];
+      if (periodKeyOf(row.day, mode) !== todayKey) { continue; }
+      if (row.type === 'out') { outN++; } else { inN++; }
+    }
 
     $('heroTotal').textContent = money(state.total);
-    $('kpiMonth').textContent = money(state.month);
-    $('kpiDays').textContent = String(days);
+    $('kpiMonth').textContent = money(mode === 'week' ? todayIn - todayOut : state.month);
+    $('kpiDays').textContent = String(count);
     $('kpiStreak').textContent = String(streak);
     $('kpiBest').textContent = String(best);
+    if ($('kpiDaysLabel')) { $('kpiDaysLabel').textContent = mode === 'day' ? '存钱天数' : (mode === 'week' ? '存钱周数' : '存钱月数'); }
+    if ($('kpiDaysUnit')) { $('kpiDaysUnit').textContent = unit; }
+    if ($('kpiStreakUnit')) { $('kpiStreakUnit').textContent = unit; }
+    if ($('kpiBestUnit')) { $('kpiBestUnit').textContent = unit; }
+    if ($('kpiMonthLabel')) { $('kpiMonthLabel').textContent = mode === 'week' ? '本周净存' : '本月净存'; }
 
-    var sub = '已存 ' + days + ' 天';
-    if (streak > 0) { sub += ' · 连续 ' + streak + ' 天'; }
+    var sub = '已存 ' + count + ' ' + unit;
+    if (streak > 0) { sub += ' · 连续 ' + streak + ' ' + unit; }
     $('heroStreak').textContent = sub;
 
     var flow = $('heroFlow');
@@ -1134,18 +1357,18 @@
     var chip = $('todayChip');
     if (todayIn > 0 || todayOut > 0) {
       if (todayOut > 0 && !(todayIn > 0)) {
-        chip.textContent = '今天已取 ¥' + money(todayOut) + (outN > 1 ? '（' + outN + ' 笔）' : '');
+        chip.textContent = thisLabel + '已取 ¥' + money(todayOut) + (outN > 1 ? '（' + outN + ' 笔）' : '');
       } else if (todayIn > 0 && todayOut > 0) {
-        chip.textContent = '今天存 ¥' + money(todayIn) + ' · 取 ¥' + money(todayOut);
+        chip.textContent = thisLabel + '存 ¥' + money(todayIn) + ' · 取 ¥' + money(todayOut);
       } else {
-        chip.textContent = '今天已存 ¥' + money(todayIn) + (inN > 1 ? '（' + inN + ' 笔）' : '');
+        chip.textContent = thisLabel + '已存 ¥' + money(todayIn) + (inN > 1 ? '（' + inN + ' 笔）' : '');
       }
       chip.className = 'today-chip done';
     } else {
-      chip.textContent = '今天还没存';
+      chip.textContent = thisLabel + '还没存';
       chip.className = 'today-chip';
     }
-    renderStrip(daySet, inMap, outMap);
+    renderStrip(periodSet, pIn, pOut);
   }
 
   function buildEntry(row) {
@@ -1177,7 +1400,7 @@
 
   function renderHistory() {
     renderFilterBar();
-    var active = !!(filterYear || filterMonth || filterDay);
+    var active = !!(filterYear || filterMonth || filterDay || filterWeek);
     var rows = state.rows;
     if (active) {
       rows = [];
@@ -1186,6 +1409,7 @@
         if (filterYear && r.day.substring(0, 4) !== filterYear) { continue; }
         if (filterMonth && r.day.substring(5, 7) !== filterMonth) { continue; }
         if (filterDay && r.day !== filterDay) { continue; }
+        if (filterWeek && weekStartKey(r.day) !== filterWeek) { continue; }
         rows.push(r);
       }
     }
@@ -1287,20 +1511,29 @@
 
   function updateFormState() {
     var isOut = state.formType === 'out';
-    var list = isOut ? state.todayOuts : state.todayIns;
+    var mode = state.mode || 'day';
+    var label = MODE_THIS[mode];
+    var todayKey = periodKeyOf(state.today, mode);
+    var list = [];
+    for (var i = 0; i < state.rows.length; i++) {
+      var row = state.rows[i];
+      if (row.type !== (isOut ? 'out' : 'in')) { continue; }
+      if (periodKeyOf(row.day, mode) !== todayKey) { continue; }
+      list.push(row);
+    }
     var verb = isOut ? '取' : '存';
     if (list.length) {
       var sumCents = 0;
-      for (var i = 0; i < list.length; i++) { sumCents += centsOf(list[i].amount); }
-      $('formHint').textContent = '今天已' + verb + ' ¥' + money(sumCents / 100)
+      for (i = 0; i < list.length; i++) { sumCents += centsOf(list[i].amount); }
+      $('formHint').textContent = label + '已' + verb + ' ¥' + money(sumCents / 100)
         + (list.length > 1 ? '（' + list.length + ' 笔）' : '') + '，再保存会新增一笔';
     } else {
-      $('formHint').textContent = isOut ? '今天要取出多少？' : '今天存下多少？';
+      $('formHint').textContent = isOut ? label + '要取出多少？' : label + '存下多少？';
     }
     if (!state.submitting) {
       submitBtn.disabled = false;
       submitBtn.className = isOut ? 'btn-primary is-out' : 'btn-primary';
-      submitBtn.textContent = list.length ? (isOut ? '再取一笔' : '再存一笔') : (isOut ? '取出今天' : '存入今天');
+      submitBtn.textContent = list.length ? (isOut ? '再取一笔' : '再存一笔') : (isOut ? '取出' + label : '存入' + label);
     }
   }
 
@@ -1414,6 +1647,7 @@
   }
 
   function renderAll() {
+    renderModeTabs();
     renderSummary();
     renderChart();
     renderHistory();
@@ -2991,9 +3225,13 @@
     chipBtns = document.querySelectorAll('.chip');
     typeBtns = document.querySelectorAll('.type-btn');
     state.today = dateKey(new Date());
+    state.mode = readMode();
+    chartView = modeOfChartView(state.mode);
     setupTabs();
     setupTheme();
     setupMaterial();
+    setupMode();
+    syncChartTabs();
     setupTypeTabs();
 
     for (var i = 0; i < chipBtns.length; i++) {
