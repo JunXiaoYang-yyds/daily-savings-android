@@ -1383,11 +1383,118 @@
   .loading-text{ margin:8px 0 0; text-align:center; font-size:12px; color:var(--muted); }
   @keyframes shimmer{ 0%{ background-position:100% 0; } 100%{ background-position:-100% 0; } }
 
+  /* ---------- 独立记账本（日常消费） ---------- */
+  .view-head{ flex-wrap:wrap; }
+  .view-head .month-btn{ color:var(--green); font-size:12.5px; border:1px solid var(--line); background:var(--soft); border-radius:var(--radius-tag); padding:5px 12px; }
+  .month-btn{ border:0; background:transparent; color:inherit; font-size:13px; font-weight:700; cursor:pointer; padding:0; white-space:nowrap; }
+  .ledger-summary{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin-top:4px; }
+  .ledger-summary div{ padding:10px 8px; border-radius:var(--radius-inner); background:var(--soft); text-align:center; }
+  .ledger-summary span{ display:block; font-size:11px; color:var(--muted); }
+  .ledger-summary b{ display:block; margin-top:4px; font-size:15px; color:var(--ink); }
+  .ledger-summary div:first-child b{ color:var(--red); }
+  .ledger-summary div:nth-child(2) b{ color:var(--green); }
+  .ledger-types{ display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px; padding:3px; background:var(--soft); border:var(--border-w) var(--border-style) var(--line); border-radius:var(--radius-tag); }
+  .ledger-type-btn{ border:0; background:transparent; font-size:12.5px; font-weight:650; color:var(--muted); padding:8px 0; border-radius:var(--radius-tag); cursor:pointer; }
+  .ledger-type-btn.active{ background:var(--green); color:var(--green-ink); }
+  .cat-select-btn{
+    display:inline-flex; align-items:center; gap:6px; margin:10px 0 6px; padding:8px 13px;
+    border:var(--border-w) var(--border-style) var(--line); background:var(--soft);
+    color:var(--ink); border-radius:var(--radius-tag); font-size:12.5px; font-weight:650; cursor:pointer;
+  }
+  .cat-select-btn:hover{ border-color:var(--green-2); }
+  .cat-badge{
+    flex:0 0 auto; width:28px; height:28px; border-radius:50%;
+    display:inline-flex; align-items:center; justify-content:center;
+    background:var(--chip-bg); color:var(--chip-ink); font-size:12px; font-weight:750;
+  }
+  .ledger-budget-card .card-head h3::before,
+  .ledger-rank-card .card-head h3::before{
+    content:''; display:inline-block; width:8px; height:8px; border-radius:50%;
+    background:var(--gold); margin-right:7px; vertical-align:1px;
+  }
+  .budget-top{ display:flex; align-items:center; gap:14px; margin:4px 0 2px; }
+  .budget-ring{
+    flex:0 0 82px; width:82px; height:82px; border-radius:50%;
+    display:flex; align-items:center; justify-content:center;
+    background:conic-gradient(var(--green) 0%, var(--line) 0%);
+  }
+  .budget-ring-inner{
+    width:62px; height:62px; border-radius:50%; background:var(--surface);
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+  }
+  .budget-ring-inner b{ font-size:16px; color:var(--ink); font-weight:750; line-height:1.1; }
+  .budget-ring-inner small{ font-size:10px; color:var(--muted); margin-top:2px; }
+  .budget-info{ flex:1; min-width:0; }
+  .budget-left-label{ margin:0; font-size:11px; color:var(--muted); }
+  .budget-left-val{ margin:2px 0 6px; font-size:19px; font-weight:750; color:var(--green); line-height:1.2; }
+  .ledger-budget-card.is-over .budget-left-val{ color:var(--red); }
+  .budget-lines{ display:flex; flex-direction:column; gap:3px; font-size:11px; color:var(--muted); }
+  .budget-lines b{ color:var(--ink); font-weight:650; }
+  .ledger-day-head{ margin:12px 0 4px; font-size:11.5px; color:var(--muted); font-weight:650; }
+  .ledger-bill{ display:flex; align-items:center; gap:10px; padding:9px 0; border-bottom:var(--border-w) var(--border-style) var(--line); }
+  .ledger-bill:last-child{ border-bottom:0; }
+  .ledger-bill-main{ flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; }
+  .ledger-bill-name{ font-size:13px; font-weight:650; color:var(--ink); }
+  .ledger-bill-note{ font-size:11px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .ledger-bill-amt{ flex:0 0 auto; font-size:14px; font-weight:700; color:var(--green); }
+  .ledger-bill-amt.out{ color:var(--red); }
+  .ledger-seg-row{ display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin:10px 0 4px; }
+  .trend-wrap{ margin-top:14px; padding-top:12px; border-top:var(--border-w) var(--border-style) var(--line); }
+  .trend-head{ display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; }
+  .ledger-rank-title{ margin:0; font-size:13px; font-weight:700; color:var(--ink); }
+  .trend-summary{ margin:9px 0 6px; font-size:12px; color:var(--muted); }
+  .trend-svg{ width:100%; height:auto; display:block; }
+  .trend-axis{ stroke:var(--line); stroke-width:1; }
+  .trend-line{ fill:none; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+  .trend-dot{ stroke-width:2; }
+  .trend-label{ fill:var(--muted); font-size:9px; }
+  .trend-empty{ margin:8px 0 4px; font-size:12px; color:var(--muted); }
+  #ledgerRankList .rank-row{
+    display:flex; align-items:center; gap:9px; padding:9px 0;
+    border-bottom:var(--border-w) var(--border-style) var(--line);
+  }
+  #ledgerRankList .rank-row:last-child{ border-bottom:0; }
+  .rank-main{ flex:1; min-width:0; }
+  .rank-top{ display:flex; justify-content:space-between; align-items:baseline; gap:8px; margin-bottom:5px; }
+  .rank-name{ font-size:12px; color:var(--ink); font-weight:650; }
+  .rank-pct{ font-size:11.5px; color:var(--muted); }
+  .rank-track{ height:6px; border-radius:var(--radius-tag); background:var(--soft); overflow:hidden; }
+  .rank-fill{ display:block; height:100%; border-radius:var(--radius-tag); background:linear-gradient(90deg,var(--gold-light),var(--gold)); }
+  .rank-amt{ flex:0 0 auto; font-size:12px; font-weight:700; color:var(--ink); }
+  .sheet-backdrop{ position:fixed; inset:0; z-index:45; display:flex; align-items:flex-end; background:var(--modal-mask); }
+  .sheet-backdrop[hidden]{ display:none; }
+  .sheet-card{
+    width:100%; max-height:82vh; display:flex; flex-direction:column;
+    padding:16px 16px 20px; border-radius:var(--radius-hero) var(--radius-hero) 0 0;
+    background:var(--modal-bg); box-shadow:0 -18px 40px -20px var(--toast-shadow);
+  }
+  .sheet-head{ display:flex; align-items:center; gap:10px; padding-bottom:12px; border-bottom:var(--border-w) var(--border-style) var(--line); }
+  .sheet-tabs{ display:flex; gap:8px; flex:1; }
+  .sheet-tab{ border:0; background:transparent; font-size:14px; font-weight:700; color:var(--muted); padding:6px 10px; cursor:pointer; border-bottom:2px solid transparent; }
+  .sheet-tab.active{ color:var(--green); border-bottom-color:var(--green); }
+  .sheet-title{ flex:1; text-align:center; font-size:14px; font-weight:700; color:var(--modal-ink); }
+  .sheet-cancel{ border:0; background:transparent; font-size:13px; color:var(--muted); cursor:pointer; padding:6px 4px; }
+  .sheet-arrow{ border:0; background:var(--soft); color:var(--ink); width:32px; height:32px; border-radius:50%; font-size:20px; line-height:1; cursor:pointer; }
+  .cat-grid{ display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px 4px; overflow:auto; padding:16px 0 4px; }
+  .cat-btn{ display:flex; flex-direction:column; align-items:center; gap:6px; border:0; background:transparent; cursor:pointer; padding:4px 2px; color:var(--modal-text); }
+  .cat-btn .cat-badge{ width:42px; height:42px; font-size:16px; background:var(--soft); color:var(--ink); }
+  .cat-btn.active .cat-badge{ background:var(--green); color:var(--green-ink); }
+  .cat-btn.active .cat-name{ color:var(--green); font-weight:700; }
+  .cat-name{ font-size:11.5px; white-space:nowrap; }
+  .month-grid{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; padding:16px 0; }
+  .month-cell{ padding:12px 0; border:var(--border-w) var(--border-style) var(--line); background:var(--soft); color:var(--ink); border-radius:var(--radius-btn); font-size:13.5px; font-weight:650; cursor:pointer; }
+  .month-cell.active{ background:var(--green); color:var(--green-ink); border-color:var(--green); }
+  .sheet-card .btn-ghost{ margin-top:6px; }
+  :root[data-material="glass"] .budget-ring-inner{ background:var(--glass-surface); }
+  :root[data-material="glass"] .cat-select-btn,
+  :root[data-material="glass"] .month-cell,
+  :root[data-material="glass"] .sheet-arrow{ background:var(--glass-surface-2); border-color:var(--glass-border); }
+
   /* ---------- bottom nav ---------- */
   .bottom-nav{
     position:fixed; left:50%; bottom:0; transform:translateX(-50%);
     width:100%; max-width:520px; z-index:20;
-    display:grid; grid-template-columns:repeat(4,1fr);
+    display:grid; grid-template-columns:repeat(5,1fr);
     padding:7px 8px calc(7px + env(safe-area-inset-bottom,0px));
     background:var(--nav-bg); backdrop-filter:blur(12px);
     border-top:var(--border-w) var(--border-style) var(--line); box-shadow:0 -8px 24px -20px var(--nav-shadow);
@@ -1438,123 +1545,6 @@
   }
 
 
-  /* ---------- 月份 / 分类 / 预算 / 趋势 / 排行 / 底部弹层 ---------- */
-  .hero-month{
-    display:flex; align-items:center; justify-content:space-between; gap:8px;
-    margin:12px 0 10px; padding:8px 12px; border-radius:var(--radius-inner);
-    background:var(--hero-chip-bg); border:1px solid var(--hero-line);
-  }
-  .month-btn{ border:0; background:transparent; color:inherit; font-size:13px; font-weight:700; cursor:pointer; padding:0; white-space:nowrap; }
-  .hero-month .month-btn{ color:var(--hero-ink); }
-  .month-flow{ font-size:11.5px; color:var(--hero-muted); white-space:nowrap; }
-  .view-head{ flex-wrap:wrap; }
-  .view-head .month-btn{ color:var(--green); font-size:12.5px; border:1px solid var(--line); background:var(--soft); border-radius:var(--radius-tag); padding:5px 12px; }
-  .cat-select-btn{
-    display:inline-flex; align-items:center; gap:6px; margin:2px 0 10px; padding:8px 13px;
-    border:var(--border-w) var(--border-style) var(--line); background:var(--soft);
-    color:var(--ink); border-radius:var(--radius-tag); font-size:12.5px; font-weight:650; cursor:pointer;
-  }
-  .cat-select-btn:hover{ border-color:var(--green-2); }
-  .cat-badge{
-    flex:0 0 auto; width:28px; height:28px; border-radius:50%;
-    display:inline-flex; align-items:center; justify-content:center;
-    background:var(--chip-bg); color:var(--chip-ink); font-size:12px; font-weight:750;
-  }
-  .entry-cat{
-    margin-left:auto; font-size:10px; font-weight:600; color:var(--muted); background:var(--soft);
-    border:var(--border-w) var(--border-style) var(--line); border-radius:var(--radius-tag); padding:2px 7px; white-space:nowrap;
-  }
-  .budget-card .card-head h3::before,
-  .rank-card .card-head h3::before{
-    content:''; display:inline-block; width:8px; height:8px; border-radius:50%;
-    background:var(--gold); margin-right:7px; vertical-align:1px;
-  }
-  .budget-top{ display:flex; align-items:center; gap:14px; margin:4px 0 2px; }
-  .budget-ring{
-    flex:0 0 82px; width:82px; height:82px; border-radius:50%;
-    display:flex; align-items:center; justify-content:center;
-    background:conic-gradient(var(--green) 0%, var(--line) 0%);
-  }
-  .budget-ring-inner{
-    width:62px; height:62px; border-radius:50%; background:var(--surface);
-    display:flex; flex-direction:column; align-items:center; justify-content:center;
-  }
-  .budget-ring-inner b{ font-size:16px; color:var(--ink); font-weight:750; line-height:1.1; }
-  .budget-ring-inner small{ font-size:10px; color:var(--muted); margin-top:2px; }
-  .budget-info{ flex:1; min-width:0; }
-  .budget-left-label{ margin:0; font-size:11px; color:var(--muted); }
-  .budget-left-val{ margin:2px 0 6px; font-size:19px; font-weight:750; color:var(--green); line-height:1.2; }
-  .budget-card.is-over .budget-left-val{ color:var(--red); }
-  .budget-lines{ display:flex; flex-direction:column; gap:3px; font-size:11px; color:var(--muted); }
-  .budget-lines b{ color:var(--ink); font-weight:650; }
-  .trend-wrap{ margin-top:14px; padding-top:12px; border-top:var(--border-w) var(--border-style) var(--line); }
-  .trend-head, .rank-head{ display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; }
-  .trend-summary{ margin:9px 0 6px; font-size:12px; color:var(--muted); }
-  .trend-svg{ width:100%; height:auto; display:block; }
-  .trend-axis{ stroke:var(--line); stroke-width:1; }
-  .trend-line{ fill:none; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
-  .trend-dot{ stroke-width:2; }
-  .trend-label{ fill:var(--muted); font-size:9px; }
-  .trend-empty{ margin:8px 0 4px; font-size:12px; color:var(--muted); }
-  .rank-head{ margin:2px 0 10px; }
-  #rankList .rank-row{
-    display:flex; align-items:center; gap:9px; padding:9px 0;
-    border-bottom:var(--border-w) var(--border-style) var(--line);
-  }
-  #rankList .rank-row:last-child{ border-bottom:0; }
-  .rank-main{ flex:1; min-width:0; }
-  .rank-top{ display:flex; justify-content:space-between; align-items:baseline; gap:8px; margin-bottom:5px; }
-  .rank-name{ font-size:12px; color:var(--ink); font-weight:650; }
-  .rank-pct{ font-size:11.5px; color:var(--muted); }
-  .rank-track{ height:6px; border-radius:var(--radius-tag); background:var(--soft); overflow:hidden; }
-  .rank-fill{ display:block; height:100%; border-radius:var(--radius-tag); background:linear-gradient(90deg,var(--gold-light),var(--gold)); }
-  .rank-amt{ flex:0 0 auto; font-size:12px; font-weight:700; color:var(--ink); }
-  .sheet-backdrop{
-    position:fixed; inset:0; z-index:45; display:flex; align-items:flex-end; background:var(--modal-mask);
-  }
-  .sheet-backdrop[hidden]{ display:none; }
-  .sheet-card{
-    width:100%; max-height:82vh; display:flex; flex-direction:column;
-    padding:16px 16px 20px; border-radius:var(--radius-hero) var(--radius-hero) 0 0;
-    background:var(--modal-bg); box-shadow:0 -18px 40px -20px var(--toast-shadow);
-  }
-  .sheet-head{
-    display:flex; align-items:center; gap:10px; padding-bottom:12px;
-    border-bottom:var(--border-w) var(--border-style) var(--line);
-  }
-  .sheet-tabs{ display:flex; gap:8px; flex:1; }
-  .sheet-tab{
-    border:0; background:transparent; font-size:14px; font-weight:700; color:var(--muted);
-    padding:6px 10px; cursor:pointer; border-bottom:2px solid transparent;
-  }
-  .sheet-tab.active{ color:var(--green); border-bottom-color:var(--green); }
-  .sheet-title{ flex:1; text-align:center; font-size:14px; font-weight:700; color:var(--modal-ink); }
-  .sheet-cancel{ border:0; background:transparent; font-size:13px; color:var(--muted); cursor:pointer; padding:6px 4px; }
-  .sheet-arrow{
-    border:0; background:var(--soft); color:var(--ink); width:32px; height:32px;
-    border-radius:50%; font-size:20px; line-height:1; cursor:pointer;
-  }
-  .cat-grid{ display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px 4px; overflow:auto; padding:16px 0 4px; }
-  .cat-btn{
-    display:flex; flex-direction:column; align-items:center; gap:6px; border:0; background:transparent;
-    cursor:pointer; padding:4px 2px; color:var(--modal-text);
-  }
-  .cat-btn .cat-badge{ width:42px; height:42px; font-size:16px; background:var(--soft); color:var(--ink); }
-  .cat-btn.active .cat-badge{ background:var(--green); color:var(--green-ink); }
-  .cat-btn.active .cat-name{ color:var(--green); font-weight:700; }
-  .cat-name{ font-size:11.5px; white-space:nowrap; }
-  .month-grid{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; padding:16px 0; }
-  .month-cell{
-    padding:12px 0; border:var(--border-w) var(--border-style) var(--line); background:var(--soft);
-    color:var(--ink); border-radius:var(--radius-btn); font-size:13.5px; font-weight:650; cursor:pointer;
-  }
-  .month-cell.active{ background:var(--green); color:var(--green-ink); border-color:var(--green); }
-  .sheet-card .btn-ghost{ margin-top:6px; }
-  :root[data-material="glass"] .budget-ring-inner{ background:var(--glass-surface); }
-  :root[data-material="glass"] .cat-select-btn,
-  :root[data-material="glass"] .entry-cat,
-  :root[data-material="glass"] .month-cell,
-  :root[data-material="glass"] .sheet-arrow{ background:var(--glass-surface-2); border-color:var(--glass-border); }
   /* ---------- 存钱计划 ---------- */
   .plan-card .card-head h3::before{
     content:''; display:inline-block; width:8px; height:8px; border-radius:50%;
@@ -1759,10 +1749,6 @@
         </div>
         <span class="today-chip" id="todayChip">今天还没存</span>
       </div>
-      <div class="hero-month">
-        <button type="button" class="month-btn" id="monthBtn">2026年12月 ▾</button>
-        <span class="month-flow" id="monthFlow">存入 ¥0.00 · 取出 ¥0.00</span>
-      </div>
       <div class="heat">
         <div class="heat-head">
           <span class="heat-title"><b aria-hidden="true"></b>最近 14 天</span>
@@ -1817,42 +1803,6 @@
       </form>
     </section>
 
-    <section class="card budget-card" id="budgetCard" aria-label="月度预算">
-      <div class="card-head"><h3>月度预算</h3><span class="count" id="budgetMonth">12月取出预算</span></div>
-      <div id="budgetView" hidden>
-        <div class="budget-top">
-          <div class="budget-ring" id="budgetRing"><span class="budget-ring-inner"><b id="budgetRingPct">0%</b><small>已用</small></span></div>
-          <div class="budget-info">
-            <p class="budget-left-label" id="budgetLeftLabel">剩余预算</p>
-            <p class="budget-left-val num">¥<span id="budgetLeftVal">0.00</span></p>
-            <div class="budget-lines">
-              <span>本月预算 <b id="budgetTotalVal">0.00</b></span>
-              <span>本月取出 <b id="budgetUsedVal">0.00</b></span>
-            </div>
-          </div>
-        </div>
-        <div class="plan-actions">
-          <button type="button" class="btn-soft" id="budgetEditBtn">修改预算</button>
-          <button type="button" class="btn-soft" id="budgetClearBtn">清除预算</button>
-        </div>
-      </div>
-      <div id="budgetEmpty" class="plan-empty">
-        <p class="plan-empty-tip">设置本月取出预算，花钱时心里有数。</p>
-        <button type="button" class="btn-primary" id="budgetNewBtn">设置预算</button>
-      </div>
-      <form id="budgetForm" autocomplete="off" novalidate hidden>
-        <label class="field-label" for="budgetInput">本月取出预算金额</label>
-        <div class="amount-field">
-          <span class="amount-symbol" aria-hidden="true">¥</span>
-          <input id="budgetInput" name="budget" type="number" inputmode="decimal" step="0.01" min="0.01" placeholder="0.00" aria-label="本月预算金额">
-        </div>
-        <div class="plan-form-actions">
-          <button type="submit" class="btn-primary" id="budgetSaveBtn">保存预算</button>
-          <button type="button" class="btn-ghost" id="budgetCancelBtn">取消</button>
-        </div>
-      </form>
-    </section>
-
     <section class="card transfer-card" id="transferCard" aria-label="转账待办" hidden>
       <div class="card-head"><h3>转账待办</h3><span class="count" id="transferCount"></span></div>
       <div class="transfer-list" id="transferList"></div>
@@ -1866,7 +1816,6 @@
           <button type="button" class="type-btn active" data-type="in" aria-pressed="true">存入</button>
           <button type="button" class="type-btn" data-type="out" aria-pressed="false">取出</button>
         </div>
-        <button type="button" class="cat-select-btn" id="formCategoryBtn" aria-label="选择记账分类">其它  ▾</button>
         <label class="field-label" for="amountInput">金额</label>
         <div class="amount-field">
           <span class="amount-symbol" aria-hidden="true">¥</span>
@@ -1899,7 +1848,7 @@
 
   <!-- 模块 2：统计 -->
   <section class="view" id="tab-stats" aria-label="统计分析" hidden>
-    <div class="view-head"><h2>统计分析</h2><p>存入与取出，一眼看清</p><button type="button" class="month-btn" id="statsMonthBtn">2026年12月 ▾</button></div>
+    <div class="view-head"><h2>统计分析</h2><p>存入与取出，一眼看清</p></div>
     <section class="card" aria-label="存钱统计">
       <div class="card-head">
         <h3>收支柱状图</h3>
@@ -1915,29 +1864,6 @@
         <span><i class="lg-out"></i>取出</span>
       </div>
       <div id="chartBody"></div>
-      <div class="trend-wrap" id="trendWrap">
-        <div class="trend-head">
-          <div class="seg" id="trendTypeTabs" role="group" aria-label="趋势类型">
-            <button type="button" class="seg-btn active" data-trend-type="out" role="tab" aria-selected="true">取出</button>
-            <button type="button" class="seg-btn" data-trend-type="in" role="tab" aria-selected="false">存入</button>
-          </div>
-          <span class="count" id="trendPeriod"></span>
-        </div>
-        <p class="trend-summary" id="trendSummary"></p>
-        <div id="trendBody"></div>
-      </div>
-    </section>
-
-    <section class="card rank-card" id="rankCard" aria-label="分类排行">
-      <div class="card-head"><h3>分类排行</h3><span class="count" id="rankTotal"></span></div>
-      <div class="rank-head">
-        <div class="seg" id="rankTypeTabs" role="group" aria-label="排行类型">
-          <button type="button" class="seg-btn active" data-rank-type="out" role="tab" aria-selected="true">取出排行</button>
-          <button type="button" class="seg-btn" data-rank-type="in" role="tab" aria-selected="false">存入排行</button>
-        </div>
-        <span class="count" id="rankPeriod"></span>
-      </div>
-      <div id="rankList"></div>
     </section>
   </section>
 
@@ -1956,7 +1882,109 @@
     </section>
   </section>
 
-  <!-- 模块 4：设置 -->
+  <!-- 模块 4：独立记账本（日常消费，与存钱数据完全隔离） -->
+  <section class="view" id="tab-ledger" aria-label="记账本" hidden>
+    <div class="view-head"><h2>记账本</h2><p>日常消费独立记录</p><button type="button" class="month-btn" id="ledgerMonthBtn">2026年12月 ▾</button></div>
+
+    <section class="card" aria-label="本月账单">
+      <div class="card-head"><h3>本月账单</h3><span class="count" id="ledgerMonthCount">0 笔</span></div>
+      <div class="ledger-summary">
+        <div><span>支出</span><b class="num" id="ledgerMonthOut">¥0.00</b></div>
+        <div><span>收入</span><b class="num" id="ledgerMonthIn">¥0.00</b></div>
+        <div><span>结余</span><b class="num" id="ledgerMonthNet">¥0.00</b></div>
+      </div>
+    </section>
+
+    <section class="card ledger-budget-card" id="ledgerBudgetCard" aria-label="本月预算">
+      <div class="card-head"><h3>本月预算</h3><span class="count" id="ledgerBudgetMonth"></span></div>
+      <div id="ledgerBudgetView" hidden>
+        <div class="budget-top">
+          <div class="budget-ring" id="ledgerBudgetRing"><span class="budget-ring-inner"><b id="ledgerBudgetRingPct">0%</b><small>已用</small></span></div>
+          <div class="budget-info">
+            <p class="budget-left-label" id="ledgerBudgetLeftLabel">剩余预算</p>
+            <p class="budget-left-val num">¥<span id="ledgerBudgetLeftVal">0.00</span></p>
+            <div class="budget-lines">
+              <span>本月预算 <b id="ledgerBudgetTotalVal">0.00</b></span>
+              <span>本月支出 <b id="ledgerBudgetUsedVal">0.00</b></span>
+            </div>
+          </div>
+        </div>
+        <div class="plan-actions">
+          <button type="button" class="btn-soft" id="ledgerBudgetEditBtn">修改预算</button>
+          <button type="button" class="btn-soft" id="ledgerBudgetClearBtn">清除预算</button>
+        </div>
+      </div>
+      <div id="ledgerBudgetEmpty" class="plan-empty">
+        <p class="plan-empty-tip">设置本月消费预算，控制日常支出。</p>
+        <button type="button" class="btn-primary" id="ledgerBudgetNewBtn">设置预算</button>
+      </div>
+      <form id="ledgerBudgetForm" autocomplete="off" novalidate hidden>
+        <label class="field-label" for="ledgerBudgetInput">本月支出预算金额</label>
+        <div class="amount-field">
+          <span class="amount-symbol" aria-hidden="true">¥</span>
+          <input id="ledgerBudgetInput" name="budget" type="number" inputmode="decimal" step="0.01" min="0.01" placeholder="0.00" aria-label="本月支出预算金额">
+        </div>
+        <div class="plan-form-actions">
+          <button type="submit" class="btn-primary" id="ledgerBudgetSaveBtn">保存预算</button>
+          <button type="button" class="btn-ghost" id="ledgerBudgetCancelBtn">取消</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="card" aria-label="记一笔消费">
+      <div class="card-head"><h3>记一笔</h3><span class="count" id="ledgerFormHint">记录日常消费</span></div>
+      <form id="ledgerForm" autocomplete="off" novalidate>
+        <div class="ledger-types" id="ledgerTypeTabs" role="group" aria-label="记账类型">
+          <button type="button" class="ledger-type-btn active" data-ltype="out" aria-pressed="true">支出</button>
+          <button type="button" class="ledger-type-btn" data-ltype="in" aria-pressed="false">收入</button>
+        </div>
+        <button type="button" class="cat-select-btn" id="ledgerCatBtn" aria-label="选择记账分类">餐  餐饮 ▾</button>
+        <label class="field-label" for="ledgerAmountInput">金额</label>
+        <div class="amount-field">
+          <span class="amount-symbol" aria-hidden="true">¥</span>
+          <input id="ledgerAmountInput" name="amount" type="number" inputmode="decimal" step="0.01" min="0.01" placeholder="0.00" aria-label="记账金额">
+        </div>
+        <label class="field-label" for="ledgerNoteInput">备注（选填）</label>
+        <input id="ledgerNoteInput" name="note" type="text" maxlength="60" class="text-input" placeholder="比如：网易云音乐">
+        <label class="field-label" for="ledgerDateInput">日期</label>
+        <input id="ledgerDateInput" name="day" type="date" class="text-input" aria-label="记账日期">
+        <button id="ledgerSaveBtn" type="submit" class="btn-primary">记一笔支出</button>
+      </form>
+    </section>
+
+    <section class="card" aria-label="账单明细">
+      <div class="card-head"><h3>账单明细</h3><span class="count" id="ledgerBillCount">共 0 笔</span></div>
+      <div id="ledgerBills"></div>
+      <button id="ledgerMoreBtn" type="button" class="btn-ghost" hidden>查看更多</button>
+    </section>
+
+    <section class="card ledger-rank-card" aria-label="趋势与排行">
+      <div class="card-head"><h3>趋势与排行</h3><span class="count" id="ledgerTrendPeriod"></span></div>
+      <div class="ledger-seg-row">
+        <div class="seg" id="ledgerChartTabs" role="group" aria-label="趋势维度">
+          <button type="button" class="seg-btn active" data-lview="week">按周</button>
+          <button type="button" class="seg-btn" data-lview="month">按月</button>
+          <button type="button" class="seg-btn" data-lview="year">按年</button>
+        </div>
+        <div class="seg" id="ledgerTypeFilter" role="group" aria-label="收支筛选">
+          <button type="button" class="seg-btn active" data-ltype="out">支出</button>
+          <button type="button" class="seg-btn" data-ltype="in">收入</button>
+        </div>
+      </div>
+      <p class="trend-summary" id="ledgerTrendSummary"></p>
+      <div id="ledgerTrendBody"></div>
+      <div class="trend-wrap">
+        <div class="trend-head">
+          <h4 class="ledger-rank-title">分类排行</h4>
+          <span class="count" id="ledgerRankTitle"></span>
+        </div>
+        <div id="ledgerRankList"></div>
+      </div>
+    </section>
+    <p class="foot">记账本与存钱罐分开保存，互不干扰。</p>
+  </section>
+
+  <!-- 模块 5：设置 -->
   <section class="view" id="tab-settings" aria-label="设置" hidden>
     <div class="view-head"><h2>设置</h2><p>主题、提醒、数据与更新</p></div>
 
@@ -2111,6 +2139,10 @@
     <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>
     <span>存取记录</span>
   </button>
+  <button type="button" class="nav-btn" data-tab="ledger">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8.5 8h7M8.5 12h7M8.5 16h4"/><path d="M17 14.5l1.6 1.6 2.4-2.8"/></svg>
+    <span>记账</span>
+  </button>
   <button type="button" class="nav-btn" data-tab="settings">
     <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/></svg>
     <span>设置</span>
@@ -2119,30 +2151,29 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<div class="sheet-backdrop" id="catSheet" hidden>
+<div class="sheet-backdrop" id="ledgerCatSheet" hidden>
   <div class="sheet-card" role="dialog" aria-modal="true" aria-label="选择记账分类">
     <div class="sheet-head">
-      <div class="sheet-tabs" id="catSheetTabs">
-        <button type="button" class="sheet-tab active" data-type="out">支出</button>
-        <button type="button" class="sheet-tab" data-type="in">收入</button>
+      <div class="sheet-tabs" id="ledgerCatSheetTabs">
+        <button type="button" class="sheet-tab active" data-ltype="out">支出</button>
+        <button type="button" class="sheet-tab" data-ltype="in">收入</button>
       </div>
-      <span class="sheet-title" id="catSheetType" hidden>out</span>
-      <button type="button" class="sheet-cancel" id="catSheetCancel">取消</button>
+      <button type="button" class="sheet-cancel" id="ledgerCatCancel">取消</button>
     </div>
-    <div class="cat-grid" id="catGrid"></div>
+    <div class="cat-grid" id="ledgerCatGrid"></div>
   </div>
 </div>
 
-<div class="sheet-backdrop" id="monthSheet" hidden>
-  <div class="sheet-card" role="dialog" aria-modal="true" aria-label="选择月份">
+<div class="sheet-backdrop" id="ledgerMonthSheet" hidden>
+  <div class="sheet-card" role="dialog" aria-modal="true" aria-label="选择记账月份">
     <div class="sheet-head">
-      <button type="button" class="sheet-arrow" id="monthPrevYear" aria-label="上一年">‹</button>
-      <span class="sheet-title" id="monthSheetYear">2026 年</span>
-      <button type="button" class="sheet-arrow" id="monthNextYear" aria-label="下一年">›</button>
-      <button type="button" class="sheet-cancel" id="monthSheetCancel">取消</button>
+      <button type="button" class="sheet-arrow" id="ledgerMonthPrevYear" aria-label="上一年">‹</button>
+      <span class="sheet-title" id="ledgerMonthSheetYear">2026 年</span>
+      <button type="button" class="sheet-arrow" id="ledgerMonthNextYear" aria-label="下一年">›</button>
+      <button type="button" class="sheet-cancel" id="ledgerMonthCancel">取消</button>
     </div>
-    <div class="month-grid" id="monthGrid"></div>
-    <button type="button" class="btn-ghost" id="monthThisBtn">回到本月</button>
+    <div class="month-grid" id="ledgerMonthGrid"></div>
+    <button type="button" class="btn-ghost" id="ledgerMonthThisBtn">回到本月</button>
   </div>
 </div>
 
