@@ -2142,13 +2142,35 @@
     </section>
 
     <section class="card" aria-label="提醒设置">
-      <div class="card-head"><h3>每日提醒</h3></div>
+      <div class="card-head"><h3 id="remindTitle">每日提醒</h3></div>
       <div class="setting-row">
         <div>
           <div class="setting-title">到点发消息提醒</div>
-          <div class="setting-sub">每天准时发一条系统通知，提醒记一笔</div>
+          <div class="setting-sub" id="remindSub">每天准时发一条系统通知，提醒记一笔</div>
         </div>
         <button id="remindToggle" type="button" class="switch on" role="switch" aria-checked="true" aria-label="每日提醒开关"><span></span></button>
+      </div>
+      <div class="setting-row" id="remindWeekRow" hidden>
+        <div>
+          <div class="setting-title">每周提醒日</div>
+          <div class="setting-sub">选择每周哪一天提醒（周一为一周开始）</div>
+        </div>
+        <select id="remindWeekday" class="filter-sel" aria-label="每周提醒日">
+          <option value="1">周一</option>
+          <option value="2">周二</option>
+          <option value="3">周三</option>
+          <option value="4">周四</option>
+          <option value="5">周五</option>
+          <option value="6">周六</option>
+          <option value="0">周日</option>
+        </select>
+      </div>
+      <div class="setting-row" id="remindMonthRow" hidden>
+        <div>
+          <div class="setting-title">每月提醒日</div>
+          <div class="setting-sub">选择每月几号提醒（1–28 日）</div>
+        </div>
+        <select id="remindMonthday" class="filter-sel" aria-label="每月提醒日"></select>
       </div>
       <div class="setting-row" id="remindTimeRow">
         <div>
@@ -2157,8 +2179,8 @@
         </div>
         <input id="remindTime" type="time" class="time-input" value="21:00" aria-label="提醒时间">
       </div>
-      <button id="saveRemindBtn" type="button" class="btn-primary">保存提醒时间</button>
-      <p class="form-tip" id="remindTip">需要允许通知权限；在手机 App 内生效。</p>
+      <button id="saveRemindBtn" type="button" class="btn-primary">保存提醒设置</button>
+      <p class="form-tip" id="remindTip">需要允许通知权限；提醒周期跟随存钱节奏（每日 / 每周 / 每月），周期提醒需 Android 1.0.10 及以上。</p>
     </section>
 
     <section class="card" aria-label="数据备份">
@@ -2200,7 +2222,7 @@
       <div class="setting-row">
         <div>
           <div class="setting-title">存储方式</div>
-          <div class="setting-sub">本机保存 · 页面 v28 · 清理数据前请先导出备份</div>
+          <div class="setting-sub">本机保存 · 页面 v29 · 清理数据前请先导出备份</div>
         </div>
       </div>
     </section>
@@ -2291,7 +2313,7 @@
 <div class="modal-backdrop" id="updateModal" hidden>
   <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="updateModalTitle">
     <span class="modal-badge">更新完成</span>
-    <h3 id="updateModalTitle">已更新到页面 v28</h3>
+    <h3 id="updateModalTitle">已更新到页面 v29</h3>
     <p class="modal-sub" id="updateModalSub">本次更新内容</p>
     <div id="updateModalBody"></div>
     <button id="updateModalOk" type="button" class="btn-primary">知道了</button>
