@@ -1225,6 +1225,13 @@
     padding:5px 13px; border-radius:var(--radius-tag); cursor:pointer; transition:background .2s,color .2s;
   }
   .seg-btn.active{ background:var(--green); color:#fff; }
+  #chartTabs .seg-btn{ padding:5px 10px; }
+  .mode-row{ display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px; }
+  .mode-label{ font-size:11.5px; color:var(--muted); font-weight:600; white-space:nowrap; }
+  .mode-seg{ padding:2px; }
+  .mode-seg .seg-btn{ padding:5px 11px; font-size:11.5px; }
+  .mode-pill{ font-size:12px; font-weight:700; color:var(--green); background:var(--chip-bg); border-radius:var(--radius-tag); padding:4px 10px; white-space:nowrap; }
+  :root[data-material="glass"] .mode-pill{ background:var(--glass-surface-2); border:1px solid var(--glass-border); }
   .chart-summary{ margin:12px 0 10px; font-size:12px; line-height:1.6; color:var(--muted); }
   .chart-summary b{ color:var(--green); font-weight:700; }
   .chart-summary b.out{ color:var(--red); }
@@ -1243,6 +1250,7 @@
   }
   .bar-item{ flex:0 0 auto; width:40px; height:100%; display:flex; flex-direction:column; align-items:center; cursor:pointer; border-radius:8px; }
   .bar-item.month{ width:48px; }
+  .bar-item.week{ width:46px; }
   .bar-item.year{ width:60px; }
   .bar-item:hover{ background:var(--glow-1); }
   .bar-plot{ width:100%; height:130px; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; }
@@ -1790,19 +1798,19 @@
       </div>
       <div class="heat">
         <div class="heat-head">
-          <span class="heat-title"><b aria-hidden="true"></b>最近 14 天</span>
+          <span class="heat-title"><b aria-hidden="true"></b><span id="heatTitle">最近 14 天</span></span>
           <span class="heat-count" id="heatCount">0 / 14 天</span>
         </div>
         <div class="heat-track" id="strip"></div>
-        <div class="heat-scale"><span id="heatStart">—</span><span class="heat-now">今天</span></div>
+        <div class="heat-scale"><span id="heatStart">—</span><span class="heat-now" id="heatNow">今天</span></div>
       </div>
     </section>
 
     <section class="kpis" aria-label="存钱数据">
-      <div class="kpi"><p class="kpi-label">存钱天数</p><p class="kpi-value num"><span id="kpiDays">0</span><span class="unit">天</span></p></div>
-      <div class="kpi"><p class="kpi-label">连续打卡</p><p class="kpi-value num"><span id="kpiStreak">0</span><span class="unit">天</span></p></div>
-      <div class="kpi"><p class="kpi-label">最长连续</p><p class="kpi-value num"><span id="kpiBest">0</span><span class="unit">天</span></p></div>
-      <div class="kpi"><p class="kpi-label">本月净存</p><p class="kpi-value num"><span class="cur">¥</span><span id="kpiMonth">0.00</span></p></div>
+      <div class="kpi"><p class="kpi-label" id="kpiDaysLabel">存钱天数</p><p class="kpi-value num"><span id="kpiDays">0</span><span class="unit" id="kpiDaysUnit">天</span></p></div>
+      <div class="kpi"><p class="kpi-label">连续打卡</p><p class="kpi-value num"><span id="kpiStreak">0</span><span class="unit" id="kpiStreakUnit">天</span></p></div>
+      <div class="kpi"><p class="kpi-label">最长连续</p><p class="kpi-value num"><span id="kpiBest">0</span><span class="unit" id="kpiBestUnit">天</span></p></div>
+      <div class="kpi"><p class="kpi-label" id="kpiMonthLabel">本月净存</p><p class="kpi-value num"><span class="cur">¥</span><span id="kpiMonth">0.00</span></p></div>
     </section>
 
     <section class="card plan-card" id="planCard" aria-label="存钱计划">
@@ -1851,6 +1859,14 @@
     <section class="card" aria-label="记一笔">
       <div class="card-head"><h3>记一笔</h3><span class="count" id="formHint">今天存下多少？</span></div>
       <form id="depositForm" autocomplete="off" novalidate>
+        <div class="mode-row">
+          <span class="mode-label">存钱节奏</span>
+          <div class="seg mode-seg" id="modeTabs" role="group" aria-label="存钱模式">
+            <button type="button" class="seg-btn active" data-mode="day" aria-pressed="true">每天存</button>
+            <button type="button" class="seg-btn" data-mode="week" aria-pressed="false">每周存</button>
+            <button type="button" class="seg-btn" data-mode="month" aria-pressed="false">每月存</button>
+          </div>
+        </div>
         <div class="type-tabs" id="typeTabs" role="group" aria-label="记录类型">
           <button type="button" class="type-btn active" data-type="in" aria-pressed="true">存入</button>
           <button type="button" class="type-btn" data-type="out" aria-pressed="false">取出</button>
@@ -1887,12 +1903,13 @@
 
   <!-- 模块 2：统计 -->
   <section class="view" id="tab-stats" aria-label="统计分析" hidden>
-    <div class="view-head"><h2>统计分析</h2><p>存入与取出，一眼看清</p></div>
+    <div class="view-head"><h2>统计分析</h2><p>存入与取出，一眼看清</p><span class="mode-pill" id="statsModePill">每天存</span></div>
     <section class="card" aria-label="存钱统计">
       <div class="card-head">
         <h3>收支柱状图</h3>
         <div class="seg" id="chartTabs" role="tablist" aria-label="统计维度">
           <button type="button" class="seg-btn active" data-view="day" role="tab" aria-selected="true">按天</button>
+          <button type="button" class="seg-btn" data-view="week" role="tab" aria-selected="false">按周</button>
           <button type="button" class="seg-btn" data-view="month" role="tab" aria-selected="false">按月</button>
           <button type="button" class="seg-btn" data-view="year" role="tab" aria-selected="false">按年</button>
         </div>
@@ -2157,7 +2174,7 @@
       <div class="setting-row">
         <div>
           <div class="setting-title">存储方式</div>
-          <div class="setting-sub">本机保存 · 页面 v26 · 清理数据前请先导出备份</div>
+          <div class="setting-sub">本机保存 · 页面 v27 · 清理数据前请先导出备份</div>
         </div>
       </div>
     </section>
@@ -2248,7 +2265,7 @@
 <div class="modal-backdrop" id="updateModal" hidden>
   <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="updateModalTitle">
     <span class="modal-badge">更新完成</span>
-    <h3 id="updateModalTitle">已更新到页面 v26</h3>
+    <h3 id="updateModalTitle">已更新到页面 v27</h3>
     <p class="modal-sub" id="updateModalSub">本次更新内容</p>
     <div id="updateModalBody"></div>
     <button id="updateModalOk" type="button" class="btn-primary">知道了</button>
