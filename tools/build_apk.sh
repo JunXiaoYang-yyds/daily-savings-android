@@ -47,7 +47,7 @@ cp -r "$ROOT/android/www" "$ROOT/android/assets/www"
   -R "$OUT/res.zip" --java "$OUT/gen" \
   -A "$ROOT/android/assets" \
   --min-sdk-version 24 --target-sdk-version 34 \
-  --version-code 10 --version-name 1.0.9 --auto-add-overlay
+  --version-code 11 --version-name 1.0.10 --auto-add-overlay
 
 # 5) 编译 Java
 find "$ROOT/android/java" -name "*.java" > "$OUT/sources.txt"
