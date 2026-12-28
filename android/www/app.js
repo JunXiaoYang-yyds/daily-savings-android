@@ -11,7 +11,7 @@
   var WEEK = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
   var DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
   var STRIP_DAYS = 14;
-  var PAGE_VERSION = 25; // 与仓库 update.json 的 wwwVersion 保持一致
+  var PAGE_VERSION = 26; // 与仓库 update.json 的 wwwVersion 保持一致
   var chartView = 'day';
   var planEditing = false;
   var filterYear = '';
@@ -2363,7 +2363,9 @@
     $('ledgerMonthCount').textContent = t.count + ' 笔';
     $('ledgerMonthOut').textContent = '¥' + money(t.out);
     $('ledgerMonthIn').textContent = '¥' + money(t.in);
-    $('ledgerMonthNet').textContent = '¥' + money(t.net);
+    var netEl = $('ledgerMonthNet');
+    netEl.textContent = '¥' + money(t.net);
+    netEl.className = 'num' + (t.net > 0 ? ' net-pos' : (t.net < 0 ? ' net-neg' : ''));
   }
 
   function renderLedgerBudget() {
@@ -2409,6 +2411,9 @@
       tabs[i].setAttribute('aria-pressed', on ? 'true' : 'false');
     }
     $('ledgerSaveBtn').textContent = isOut ? '记一笔支出' : '记一笔收入';
+    $('ledgerSaveBtn').className = 'btn-primary' + (isOut ? ' is-out' : '');
+    var lform = $('ledgerForm');
+    if (lform) { lform.setAttribute('data-ltype', ledger.formType); }
     var hint = $('ledgerFormHint');
     if (hint) { hint.textContent = '记日常' + (isOut ? '消费' : '收入') + '，与存钱罐互不影响'; }
     var dateEl = $('ledgerDateInput');
@@ -2446,7 +2451,7 @@
         mid.appendChild(el('span', 'ledger-bill-name', row.category || '未分类'));
         if (row.note) { mid.appendChild(el('span', 'ledger-bill-note', row.note)); }
         item.appendChild(mid);
-        item.appendChild(el('span', 'ledger-bill-amt num' + (row.type === 'out' ? ' out' : ''),
+        item.appendChild(el('span', 'ledger-bill-amt num' + (row.type === 'out' ? ' out' : ' in'),
           (row.type === 'out' ? '−¥' : '+¥') + money(row.amount)));
         var del = el('button', 'entry-del', '×');
         del.type = 'button';
@@ -2510,7 +2515,7 @@
     }
     if (summary) { summary.textContent = '总计 ¥' + money(total) + ' · 平均值 ¥' + money(total / keys.length); }
     if (period) { period.textContent = ledger.view === 'week' ? '近 7 天' : (ledger.view === 'month' ? '近 12 个月' : '近 6 年'); }
-    var color = ledger.filterType === 'in' ? 'var(--gold)' : 'var(--red)';
+    var color = ledger.filterType === 'in' ? 'var(--green)' : 'var(--red)';
     var W = 320, H = 116, padL = 10, padR = 10, padT = 14, padB = 24;
     var plotW = W - padL - padR, plotH = H - padT - padB;
     var scaleMax = max > 0 ? max : 1;
@@ -2594,13 +2599,14 @@
       top.appendChild(el('span', 'rank-name', name));
       top.appendChild(el('span', 'rank-pct num', pctText));
       main.appendChild(top);
+      var rankCls = ledger.filterType === 'in' ? 'in' : 'out';
       var track = el('div', 'rank-track');
-      var fill = el('i', 'rank-fill');
+      var fill = el('i', 'rank-fill ' + rankCls);
       fill.style.width = Math.min(100, pctVal).toFixed(1) + '%';
       track.appendChild(fill);
       main.appendChild(track);
       row.appendChild(main);
-      row.appendChild(el('span', 'rank-amt num', money(groups[name] / 100)));
+      row.appendChild(el('span', 'rank-amt num ' + rankCls, money(groups[name] / 100)));
       list.appendChild(row);
     }
   }
@@ -2897,6 +2903,8 @@
       })(cats[k]);
     }
     $('quickSaveBtn').textContent = quick.type === 'in' ? '记一笔收入' : '记一笔支出';
+    $('quickSaveBtn').className = 'btn-primary' + (quick.type === 'out' ? ' is-out' : '');
+    $('quickSheet').setAttribute('data-ltype', quick.type);
     $('quickMoreCatBtn').textContent = '更多分类（当前：' + quick.cat + '）';
   }
 
