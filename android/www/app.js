@@ -15,7 +15,7 @@
   var MODE_UNIT = { day: '天', week: '周', month: '月' };
   var MODE_THIS = { day: '今天', week: '本周', month: '本月' };
   var MODE_NAME = { day: '每天存', week: '每周存', month: '每月存' };
-  var PAGE_VERSION = 28; // 与仓库 update.json 的 wwwVersion 保持一致
+  var PAGE_VERSION = 29; // 与仓库 update.json 的 wwwVersion 保持一致
   var chartView = 'day';
   var planEditing = false;
   var filterYear = '';
@@ -42,7 +42,8 @@
     submitting: false,
     prefilled: false
   };
-  var remind = { enabled: true, hour: 21, minute: 0 };
+  var remind = { enabled: true, hour: 21, minute: 0, weekday: 1, monthday: 1 };
+  var nativeReminderMode = '';
   var THEMES = {
     forest: { name: '森绿', meta: '#0f513d', pattern: '硬币' },
     amber: { name: '暖杏', meta: '#a4561b', pattern: '钱袋' },
@@ -1193,7 +1194,17 @@
     renderSummary();
     renderChart();
     updateFormState();
-    toast('已切换为' + MODE_NAME[m] + '模式，统计按' + MODE_UNIT[m] + '展示');
+    renderReminder();
+    var rBridge = reminderBridge();
+    if (rBridge) {
+      if (rBridge.setReminderEx) {
+        applyReminderToNative(remind.enabled, remind, false);
+      } else if (m !== 'day' && remind.enabled) {
+        toast('已切换为' + MODE_NAME[m] + '模式；周期提醒需更新到 Android 1.0.10');
+        return;
+      }
+    }
+    toast('已切换为' + MODE_NAME[m] + '模式，提醒同步为' + remindTitleText());
   }
 
   function setupMode() {
@@ -2299,8 +2310,38 @@
 
   function padTime(n) { return n < 10 ? '0' + n : String(n); }
 
+  function sanitizeWeekday(v) {
+    var n = Number(v);
+    if (!isFinite(n) || n < 0 || n > 6) { return 1; }
+    return Math.floor(n);
+  }
+
+  function sanitizeMonthday(v) {
+    var n = Number(v);
+    if (!isFinite(n) || n < 1 || n > 28) { return 1; }
+    return Math.floor(n);
+  }
+
+  // 提醒周期跟随存钱节奏：每天存→每日提醒，每周存→每周提醒，每月存→每月提醒
+  function remindMode() {
+    return state.mode === 'week' ? 'week' : (state.mode === 'month' ? 'month' : 'day');
+  }
+
+  function remindTitleText() {
+    var mode = remindMode();
+    return mode === 'week' ? '每周提醒' : (mode === 'month' ? '每月提醒' : '每日提醒');
+  }
+
+  function remindWhenText(r) {
+    var mode = remindMode();
+    var hm = padTime(r.hour) + ':' + padTime(r.minute);
+    if (mode === 'week') { return '每' + WEEK[r.weekday] + ' ' + hm; }
+    if (mode === 'month') { return '每月 ' + r.monthday + ' 日 ' + hm; }
+    return '每天 ' + hm;
+  }
+
   function readReminder() {
-    var fallback = { enabled: true, hour: 21, minute: 0 };
+    var fallback = { enabled: true, hour: 21, minute: 0, weekday: 1, monthday: 1 };
     try {
       var raw = localStorage.getItem(REMIND_KEY);
       if (!raw) { return fallback; }
@@ -2308,7 +2349,13 @@
       var h = Number(o.hour), m = Number(o.minute);
       if (!isFinite(h) || h < 0 || h > 23) { h = 21; }
       if (!isFinite(m) || m < 0 || m > 59) { m = 0; }
-      return { enabled: o.enabled !== false, hour: Math.floor(h), minute: Math.floor(m) };
+      return {
+        enabled: o.enabled !== false,
+        hour: Math.floor(h),
+        minute: Math.floor(m),
+        weekday: sanitizeWeekday(o.weekday),
+        monthday: sanitizeMonthday(o.monthday)
+      };
     } catch (err) {
       return fallback;
     }
@@ -2321,20 +2368,31 @@
   function renderReminder() {
     var toggle = $('remindToggle');
     if (!toggle) { return; }
+    var mode = remindMode();
     toggle.className = remind.enabled ? 'switch on' : 'switch';
     toggle.setAttribute('aria-checked', remind.enabled ? 'true' : 'false');
+    toggle.setAttribute('aria-label', remindTitleText() + '开关');
+    if ($('remindTitle')) { $('remindTitle').textContent = remindTitleText(); }
+    if ($('remindSub')) {
+      $('remindSub').textContent = mode === 'week' ? '每周固定一天发系统通知，提醒记一笔'
+        : (mode === 'month' ? '每月固定一天发系统通知，提醒记一笔' : '每天准时发一条系统通知，提醒记一笔');
+    }
     var input = $('remindTime');
     if (input) {
       input.value = padTime(remind.hour) + ':' + padTime(remind.minute);
       input.disabled = !remind.enabled;
     }
     if ($('remindTimeRow')) { $('remindTimeRow').hidden = !remind.enabled; }
+    if ($('remindWeekRow')) { $('remindWeekRow').hidden = !remind.enabled || mode !== 'week'; }
+    if ($('remindMonthRow')) { $('remindMonthRow').hidden = !remind.enabled || mode !== 'month'; }
+    if ($('remindWeekday')) { $('remindWeekday').value = String(remind.weekday); $('remindWeekday').disabled = !remind.enabled; }
+    if ($('remindMonthday')) { $('remindMonthday').value = String(remind.monthday); $('remindMonthday').disabled = !remind.enabled; }
     if ($('saveRemindBtn')) { $('saveRemindBtn').hidden = !remind.enabled; }
     var about = $('aboutRemind');
     if (about) {
       about.textContent = remind.enabled
-        ? ('每天 ' + padTime(remind.hour) + ':' + padTime(remind.minute) + ' 提醒（App 内生效）')
-        : '已关闭每日提醒';
+        ? (remindWhenText(remind) + ' 提醒（App 内生效）')
+        : ('已关闭' + remindTitleText());
     }
   }
 
@@ -2343,12 +2401,26 @@
       ? window.AndroidBridge : null;
   }
 
-  function applyReminderToNative(enabled, hour, minute) {
+  function applyReminderToNative(enabled, r, askPerm) {
     var bridge = reminderBridge();
     if (!bridge) { return false; }
-    bridge.setReminder(!!enabled, hour, minute);
-    if (enabled && bridge.requestNotificationPermission) { bridge.requestNotificationPermission(); }
+    var mode = remindMode();
+    if (bridge.setReminderEx) {
+      try { bridge.setReminderEx(!!enabled, r.hour, r.minute, mode, r.weekday, r.monthday); }
+      catch (err) { bridge.setReminder(!!enabled, r.hour, r.minute); }
+    } else {
+      bridge.setReminder(!!enabled, r.hour, r.minute);
+    }
+    if (enabled && askPerm !== false && bridge.requestNotificationPermission) {
+      bridge.requestNotificationPermission();
+    }
     return true;
+  }
+
+  // 旧壳（Android 1.0.9 及以下）只能每天提醒；周期提醒需 1.0.10+
+  function legacyCycleReminder() {
+    var rb = reminderBridge();
+    return !!(rb && !rb.setReminderEx && remindMode() !== 'day' && remind.enabled);
   }
 
   function syncReminderFromNative() {
@@ -2358,16 +2430,36 @@
       var o = JSON.parse(String(bridge.getReminder()));
       var h = Number(o.hour), m = Number(o.minute);
       if (isFinite(h) && h >= 0 && h <= 23 && isFinite(m) && m >= 0 && m <= 59) {
-        remind = { enabled: o.enabled !== false, hour: Math.floor(h), minute: Math.floor(m) };
+        remind.enabled = o.enabled !== false;
+        remind.hour = Math.floor(h);
+        remind.minute = Math.floor(m);
+        if (o.weekday !== undefined && o.weekday !== null) { remind.weekday = sanitizeWeekday(o.weekday); }
+        if (o.monthday !== undefined && o.monthday !== null) { remind.monthday = sanitizeMonthday(o.monthday); }
         writeReminder(remind);
       }
+      nativeReminderMode = (o.mode === 'week' || o.mode === 'month') ? o.mode : 'day';
     } catch (err) { /* 忽略 */ }
   }
 
   function setupReminder() {
     remind = readReminder();
+    var mdSel = $('remindMonthday');
+    if (mdSel && !mdSel.options.length) {
+      for (var d = 1; d <= 28; d++) {
+        var op = el('option', '', d + ' 日');
+        op.value = String(d);
+        mdSel.appendChild(op);
+      }
+    }
     syncReminderFromNative();
     renderReminder();
+    // 新壳（Android 1.0.10+）且原生提醒周期与页面模式不一致时，静默同步一次（例如升级前已选了每周存）
+    var bridgeInit = reminderBridge();
+    if (bridgeInit && bridgeInit.setReminderEx && nativeReminderMode && nativeReminderMode !== remindMode()) {
+      try {
+        bridgeInit.setReminderEx(remind.enabled, remind.hour, remind.minute, remindMode(), remind.weekday, remind.monthday);
+      } catch (err) { /* 忽略 */ }
+    }
     var toggle = $('remindToggle');
     var save = $('saveRemindBtn');
     var input = $('remindTime');
@@ -2376,11 +2468,16 @@
         remind.enabled = !remind.enabled;
         writeReminder(remind);
         renderReminder();
-        var native = applyReminderToNative(remind.enabled, remind.hour, remind.minute);
-        if (!native) {
-          toast(remind.enabled
-            ? ('已开启每天 ' + padTime(remind.hour) + ':' + padTime(remind.minute) + ' 提醒（App 内生效）')
-            : '已关闭每日提醒');
+        var native = applyReminderToNative(remind.enabled, remind, true);
+        if (remind.enabled) {
+          if (legacyCycleReminder()) {
+            toast('周期提醒需更新到 Android 1.0.10，当前仍按每天提醒');
+          } else {
+            toast(native ? ('已开启 ' + remindWhenText(remind) + ' 提醒')
+              : ('已开启 ' + remindWhenText(remind) + ' 提醒（App 内生效）'));
+          }
+        } else {
+          toast('已关闭' + remindTitleText());
         }
       });
     }
@@ -2391,13 +2488,39 @@
         if (!m) { toast('请选择有效的提醒时间'); return; }
         var h = Number(m[1]), mi = Number(m[2]);
         if (h < 0 || h > 23 || mi < 0 || mi > 59) { toast('请选择有效的提醒时间'); return; }
-        remind = { enabled: true, hour: h, minute: mi };
+        remind.enabled = true;
+        remind.hour = h;
+        remind.minute = mi;
+        if ($('remindWeekday')) { remind.weekday = sanitizeWeekday($('remindWeekday').value); }
+        if ($('remindMonthday')) { remind.monthday = sanitizeMonthday($('remindMonthday').value); }
         writeReminder(remind);
         renderReminder();
-        var native = applyReminderToNative(true, h, mi);
-        if (!native) {
+        var native = applyReminderToNative(true, remind, true);
+        if (legacyCycleReminder()) {
+          toast('周期提醒需更新到 Android 1.0.10，当前仍按每天提醒');
+        } else if (native) {
+          toast('已保存提醒：' + remindWhenText(remind));
+        } else {
           toast('已保存 ' + padTime(h) + ':' + padTime(mi) + '，App 内生效');
         }
+      });
+    }
+    if ($('remindWeekday')) {
+      $('remindWeekday').addEventListener('change', function () {
+        remind.weekday = sanitizeWeekday(this.value);
+        writeReminder(remind);
+        renderReminder();
+        applyReminderToNative(remind.enabled, remind, false);
+        toast('每周提醒日期已改为' + WEEK[remind.weekday]);
+      });
+    }
+    if ($('remindMonthday')) {
+      $('remindMonthday').addEventListener('change', function () {
+        remind.monthday = sanitizeMonthday(this.value);
+        writeReminder(remind);
+        renderReminder();
+        applyReminderToNative(remind.enabled, remind, false);
+        toast('每月提醒日期已改为 ' + remind.monthday + ' 日');
       });
     }
   }
