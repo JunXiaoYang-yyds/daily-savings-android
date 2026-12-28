@@ -7,13 +7,19 @@
   var MATERIAL_KEY = 'daily-savings-material-v1';
   var TRANSFER_KEY = 'daily-savings-transfer-v1';
   var PLAN_KEY = 'daily-savings-plan-v1';
+  var BUDGET_KEY = 'daily-savings-budget-v1';
+  var CATEGORY_KEY = 'daily-savings-category-v1';
   var DRAFT_PREFIX = 'daily-savings-draft:';
   var WEEK = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
   var DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
   var STRIP_DAYS = 14;
-  var PAGE_VERSION = 22; // 与仓库 update.json 的 wwwVersion 保持一致
+  var PAGE_VERSION = 23; // 与仓库 update.json 的 wwwVersion 保持一致
   var chartView = 'day';
   var planEditing = false;
+  var budgetEditing = false;
+  var rankType = 'out';
+  var trendType = 'out';
+  var sheetMonthYear = '';
   var filterYear = '';
   var filterMonth = '';
   var filterDay = '';
@@ -22,6 +28,9 @@
     rows: [],
     transferTodos: [],
     plan: null,
+    budgets: {},
+    formCategory: { in: '其它', out: '其它' },
+    viewMonth: '',
     todayIns: [],
     todayOuts: [],
     formType: 'in',
@@ -56,6 +65,10 @@
     candy: 'candy', comic: 'comic', bubble: 'bubble',
     aurora: 'aurora', starry: 'starry', neon: 'neon', rainbow: 'rainbow'
   };
+  // 记账分类（与图片中的分类面板对应；「其它」为新增记录的默认分类）
+  var OUT_CATEGORIES = ['餐饮', '购物', '日用', '交通', '蔬菜', '水果', '零食', '运动', '娱乐', '通讯', '服饰', '美容', '住房', '居家', '孩子', '长辈', '社交', '旅行', '烟酒', '数码', '汽车', '医疗', '书籍', '学习', '宠物', '礼金', '礼物', '办公', '维修', '捐赠', '彩票', '亲友', '其它'];
+  var IN_CATEGORIES = ['工资', '兼职', '理财', '礼金', '其它'];
+
   // 与 Android 桌面图标（mipmap ic_launcher_{theme}）保持一致的配色
   var THEME_ICONS = {
     forest: { bg: '#1b6e54', coin: '#f4c76f', ring: '#e2ab45', ink: '#7a520c' },
@@ -307,6 +320,7 @@
     var amt = Number(raw.amount);
     if (!isFinite(amt) || amt <= 0) { return null; }
     var note = String(raw.note === undefined || raw.note === null ? '' : raw.note).substring(0, 60);
+    var cat = String(raw.category === undefined || raw.category === null ? '' : raw.category).replace(/\s+/g, ' ').trim().substring(0, 20);
     var ts = Number(raw.updatedAt);
     return {
       id: raw.id ? String(raw.id) : newId(),
@@ -314,6 +328,7 @@
       type: raw.type === 'out' ? 'out' : 'in',
       amount: Math.round(amt * 100) / 100,
       note: note,
+      category: cat,
       updatedAt: isFinite(ts) && ts > 0 ? ts : 0
     };
   }
@@ -686,6 +701,484 @@
     if (cl) { cl.addEventListener('click', onPlanClear); }
   }
 
+  /* ------------------------------ 分类 / 预算 / 月份 ------------------------------ */
+
+  var MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
+
+  function readCategoryPrefs() {
+    var out = { in: '其它', out: '其它' };
+    try {
+      var raw = localStorage.getItem(CATEGORY_KEY);
+      if (!raw) { return out; }
+      var obj = JSON.parse(raw);
+      if (!obj || typeof obj !== 'object') { return out; }
+      if (typeof obj.in === 'string' && IN_CATEGORIES.indexOf(obj.in) >= 0) { out.in = obj.in; }
+      if (typeof obj.out === 'string' && OUT_CATEGORIES.indexOf(obj.out) >= 0) { out.out = obj.out; }
+    } catch (err) { /* 忽略 */ }
+    return out;
+  }
+
+  function writeCategoryPrefs(prefs) {
+    try { localStorage.setItem(CATEGORY_KEY, JSON.stringify(prefs)); return true; }
+    catch (err) { return false; }
+  }
+
+  function readBudgets() {
+    var out = {};
+    try {
+      var raw = localStorage.getItem(BUDGET_KEY);
+      if (!raw) { return out; }
+      var obj = JSON.parse(raw);
+      if (!obj || typeof obj !== 'object') { return out; }
+      for (var k in obj) {
+        if (!Object.prototype.hasOwnProperty.call(obj, k) || !MONTH_RE.test(k)) { continue; }
+        var v = Number(obj[k]);
+        if (isFinite(v) && v >= 0.01 && v <= 99999999) { out[k] = Math.round(v * 100) / 100; }
+      }
+    } catch (err) { /* 忽略 */ }
+    return out;
+  }
+
+  function writeBudgets(map) {
+    try {
+      if (map && Object.keys(map).length) { localStorage.setItem(BUDGET_KEY, JSON.stringify(map)); }
+      else { localStorage.removeItem(BUDGET_KEY); }
+      return true;
+    } catch (err) { return false; }
+  }
+
+  function shiftMonth(ym, delta) {
+    var y = Number(ym.substring(0, 4));
+    var m = Number(ym.substring(5, 7)) + delta;
+    while (m <= 0) { m += 12; y -= 1; }
+    while (m > 12) { m -= 12; y += 1; }
+    return y + '-' + pad2(m);
+  }
+
+  function monthLabel(ym) {
+    return Number(ym.substring(0, 4)) + '年' + Number(ym.substring(5, 7)) + '月';
+  }
+
+  function monthTotals(ym) {
+    var inC = 0, outC = 0;
+    for (var i = 0; i < state.rows.length; i++) {
+      if (state.rows[i].day.substring(0, 7) !== ym) { continue; }
+      if (state.rows[i].type === 'out') { outC += centsOf(state.rows[i].amount); }
+      else { inC += centsOf(state.rows[i].amount); }
+    }
+    return { in: inC / 100, out: outC / 100, net: (inC - outC) / 100 };
+  }
+
+  function setViewMonth(ym) {
+    if (!MONTH_RE.test(ym)) { return; }
+    state.viewMonth = ym;
+    sheetMonthYear = ym.substring(0, 4);
+    budgetEditing = false;
+    renderAll();
+  }
+
+  function renderTrend() {
+    var body = $('trendBody');
+    var summary = $('trendSummary');
+    var period = $('trendPeriod');
+    if (!body) { return; }
+    var agg = aggregate(state.rows, chartView);
+    var keys = [];
+    var d, i;
+    if (chartView === 'day') {
+      for (d = 6; d >= 0; d--) { keys.push(shiftKey(state.today, -d)); }
+    } else if (chartView === 'month') {
+      var endYm = state.today.substring(0, 7);
+      for (d = 11; d >= 0; d--) { keys.push(shiftMonth(endYm, -d)); }
+    } else {
+      var endY = Number(state.today.substring(0, 4));
+      for (d = 5; d >= 0; d--) { keys.push(String(endY - d)); }
+    }
+    var vals = [];
+    var total = 0;
+    var max = 0;
+    for (var i = 0; i < keys.length; i++) {
+      var v = (trendType === 'in' ? (agg.inC[keys[i]] || 0) : (agg.outC[keys[i]] || 0)) / 100;
+      vals.push(v);
+      total += v;
+      if (v > max) { max = v; }
+    }
+    if (summary) {
+      summary.textContent = '总计 ¥' + money(total) + ' · 平均值 ¥' + money(keys.length ? total / keys.length : 0);
+    }
+    if (period) {
+      period.textContent = chartView === 'day' ? '近 ' + keys.length + ' 天'
+        : (chartView === 'month' ? '近 ' + keys.length + ' 个月' : '近 ' + keys.length + ' 年');
+    }
+    clearNode(body);
+    if (!keys.length) {
+      body.appendChild(el('p', 'trend-empty', '记一笔后，这里会出现收支趋势线'));
+      return;
+    }
+    var W = 320, H = 116, padL = 10, padR = 10, padT = 14, padB = 24;
+    var plotW = W - padL - padR;
+    var plotH = H - padT - padB;
+    var scaleMax = max > 0 ? max : 1;
+    var pts = [];
+    for (i = 0; i < keys.length; i++) {
+      var x = padL + (keys.length > 1 ? (i / (keys.length - 1)) * plotW : plotW / 2);
+      var y = padT + plotH - (vals[i] / scaleMax) * plotH;
+      pts.push({ x: x, y: y });
+    }
+    var color = trendType === 'in' ? 'var(--gold)' : 'var(--red)';
+    var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+    svg.setAttribute('class', 'trend-svg');
+    svg.setAttribute('role', 'img');
+    svg.setAttribute('aria-label', (trendType === 'in' ? '存入' : '取出') + '趋势');
+    function addSvg(tag, attrs) {
+      var node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+      for (var a in attrs) { if (Object.prototype.hasOwnProperty.call(attrs, a)) { node.setAttribute(a, attrs[a]); } }
+      svg.appendChild(node);
+      return node;
+    }
+    addSvg('line', { x1: padL, y1: padT + plotH, x2: W - padR, y2: padT + plotH, class: 'trend-axis' });
+    if (pts.length > 1) {
+      var poly = addSvg('polyline', {
+        points: pts.map(function (p) { return p.x.toFixed(1) + ',' + p.y.toFixed(1); }).join(' '),
+        class: 'trend-line', id: 'trendPolyline'
+      });
+      poly.setAttribute('stroke', color);
+    }
+    for (i = 0; i < pts.length; i++) {
+      var dot = addSvg('circle', {
+        cx: pts[i].x.toFixed(1), cy: pts[i].y.toFixed(1), r: vals[i] > 0 ? 3.6 : 2.6,
+        class: 'trend-dot' + (vals[i] > 0 ? ' on' : ''), 'data-key': keys[i], 'data-val': money(vals[i])
+      });
+      dot.setAttribute('fill', vals[i] > 0 ? color : 'var(--surface)');
+      dot.setAttribute('stroke', color);
+      if (i === 0 || i === pts.length - 1 || i === Math.floor(pts.length / 2)) {
+        var lbl = addSvg('text', {
+          x: pts[i].x.toFixed(1), y: H - 5, class: 'trend-label',
+          'text-anchor': i === 0 ? 'start' : (i === pts.length - 1 ? 'end' : 'middle')
+        });
+        lbl.textContent = barLabel(keys[i], chartView);
+      }
+    }
+    body.appendChild(svg);
+  }
+
+  function renderRank() {
+    var list = $('rankList');
+    if (!list) { return; }
+    var ym = state.viewMonth || state.today.substring(0, 7);
+    var label = $('rankPeriod');
+    if (label) { label.textContent = monthLabel(ym) + (rankType === 'out' ? '取出排行' : '存入排行'); }
+    var groups = {};
+    var totalC = 0;
+    for (var i = 0; i < state.rows.length; i++) {
+      var r = state.rows[i];
+      if (r.day.substring(0, 7) !== ym || r.type !== rankType) { continue; }
+      var cat = r.category || '未分类';
+      var c = centsOf(r.amount);
+      groups[cat] = (groups[cat] || 0) + c;
+      totalC += c;
+    }
+    var totalEl = $('rankTotal');
+    if (totalEl) { totalEl.textContent = '总计 ¥' + money(totalC / 100); }
+    clearNode(list);
+    if (!totalC) {
+      list.appendChild(el('p', 'trend-empty', '这个月还没有' + (rankType === 'out' ? '取出' : '存入') + '分类记录'));
+      return;
+    }
+    var names = Object.keys(groups);
+    names.sort(function (a, b) { return groups[b] - groups[a]; });
+    for (i = 0; i < names.length; i++) {
+      var name = names[i];
+      var pctVal = (groups[name] / totalC) * 100;
+      var pctText = pctVal < 10 ? (Math.floor(pctVal * 10) / 10) + '%' : Math.round(pctVal) + '%';
+      var row = el('div', 'rank-row');
+      row.setAttribute('data-cat', name);
+      row.setAttribute('data-amount', money(groups[name] / 100));
+      row.setAttribute('data-pct', pctText);
+      row.appendChild(el('span', 'cat-badge', name.substring(0, 1)));
+      var main = el('div', 'rank-main');
+      var top = el('div', 'rank-top');
+      top.appendChild(el('span', 'rank-name', name));
+      top.appendChild(el('span', 'rank-pct num', pctText));
+      main.appendChild(top);
+      var track = el('div', 'rank-track');
+      var fill = el('i', 'rank-fill');
+      fill.style.width = Math.min(100, pctVal).toFixed(1) + '%';
+      track.appendChild(fill);
+      main.appendChild(track);
+      row.appendChild(main);
+      row.appendChild(el('span', 'rank-amt num', money(groups[name] / 100)));
+      list.appendChild(row);
+    }
+  }
+
+  function renderBudget() {
+    var card = $('budgetCard');
+    if (!card) { return; }
+    var ym = state.viewMonth || state.today.substring(0, 7);
+    var budget = Number(state.budgets && state.budgets[ym]) || 0;
+    var used = monthTotals(ym).out;
+    var label = $('budgetMonth');
+    if (label) { label.textContent = monthLabel(ym) + '取出预算'; }
+    var view = $('budgetView');
+    var empty = $('budgetEmpty');
+    var form = $('budgetForm');
+    if (budgetEditing) {
+      view.hidden = true; empty.hidden = true; form.hidden = false;
+      return;
+    }
+    form.hidden = true;
+    if (budget <= 0) {
+      view.hidden = true; empty.hidden = false;
+      card.className = 'card budget-card';
+      return;
+    }
+    empty.hidden = true; view.hidden = false;
+    var pctVal = (used / budget) * 100;
+    var capped = Math.max(0, Math.min(100, pctVal));
+    var over = used > budget;
+    card.className = 'card budget-card' + (over ? ' is-over' : '');
+    var ring = $('budgetRing');
+    if (ring) {
+      ring.style.background = 'conic-gradient(' + (over ? 'var(--red)' : 'var(--green)') + ' '
+        + capped.toFixed(1) + '%, var(--line) ' + capped.toFixed(1) + '%)';
+    }
+    $('budgetRingPct').textContent = Math.round(pctVal) + '%';
+    $('budgetLeftLabel').textContent = over ? '已超支' : '剩余预算';
+    $('budgetLeftVal').textContent = money(Math.abs(budget - used));
+    $('budgetTotalVal').textContent = money(budget);
+    $('budgetUsedVal').textContent = money(used);
+    $('budgetEditBtn').textContent = '修改预算';
+    $('budgetClearBtn').hidden = false;
+  }
+
+  function openBudgetForm() {
+    budgetEditing = true;
+    var ym = state.viewMonth || state.today.substring(0, 7);
+    var budget = Number(state.budgets && state.budgets[ym]) || 0;
+    $('budgetInput').value = budget ? String(budget) : '';
+    $('budgetSaveBtn').textContent = budget ? '保存修改' : '保存预算';
+    renderBudget();
+  }
+
+  function closeBudgetForm() {
+    budgetEditing = false;
+    renderBudget();
+  }
+
+  function onBudgetSubmit(e) {
+    if (e && e.preventDefault) { e.preventDefault(); }
+    var ym = state.viewMonth || state.today.substring(0, 7);
+    var raw = String($('budgetInput').value || '').trim();
+    var val = Number(raw);
+    if (!raw || !isFinite(val) || val <= 0) {
+      toast('请输入大于 0 的预算金额');
+      $('budgetInput').focus();
+      return;
+    }
+    if (val > 99999999) { toast('预算金额太大了'); return; }
+    val = Math.round(val * 100) / 100;
+    if (val < 0.01) { toast('预算金额至少 0.01 元'); return; }
+    var isNew = !(Number(state.budgets && state.budgets[ym]) > 0);
+    var map = {};
+    for (var k in (state.budgets || {})) {
+      if (Object.prototype.hasOwnProperty.call(state.budgets, k)) { map[k] = state.budgets[k]; }
+    }
+    map[ym] = val;
+    if (!writeBudgets(map)) { toast('保存预算失败，请检查浏览器设置'); return; }
+    state.budgets = map;
+    budgetEditing = false;
+    renderBudget();
+    toast((isNew ? '已设置 ' : '已更新 ') + monthLabel(ym) + '预算');
+  }
+
+  function onBudgetClear() {
+    var ym = state.viewMonth || state.today.substring(0, 7);
+    var map = {};
+    for (var k in (state.budgets || {})) {
+      if (Object.prototype.hasOwnProperty.call(state.budgets, k) && k !== ym) { map[k] = state.budgets[k]; }
+    }
+    if (!writeBudgets(map)) { toast('清除预算失败，请稍后重试'); return; }
+    state.budgets = map;
+    budgetEditing = false;
+    renderBudget();
+    toast('已清除 ' + monthLabel(ym) + '预算');
+  }
+
+  function renderCategoryForm() {
+    var label = $('formCategoryBtn');
+    if (label) {
+      var cat = (state.formCategory && state.formCategory[state.formType]) || '其它';
+      label.textContent = cat.substring(0, 1) + '  ' + cat + ' ▾';
+      label.setAttribute('data-cat', cat);
+    }
+    var sheet = $('catSheet');
+    if (sheet && !sheet.hidden) { renderCategoryGrid(); }
+    var mSheet = $('monthSheet');
+    if (mSheet && !mSheet.hidden) { renderMonthGrid(); }
+  }
+
+  function renderCategoryGrid() {
+    var grid = $('catGrid');
+    if (!grid) { return; }
+    var type = $('catSheetType').textContent === 'in' ? 'in' : 'out';
+    var cats = type === 'in' ? IN_CATEGORIES : OUT_CATEGORIES;
+    var active = (state.formCategory && state.formCategory[type]) || '其它';
+    var tabs = document.querySelectorAll('#catSheet .sheet-tab[data-type]');
+    for (var j = 0; j < tabs.length; j++) {
+      var on = tabs[j].getAttribute('data-type') === type;
+      tabs[j].className = 'sheet-tab' + (on ? ' active' : '');
+    }
+    clearNode(grid);
+    for (var i = 0; i < cats.length; i++) {
+      (function (name) {
+        var btn = el('button', 'cat-btn' + (name === active ? ' active' : ''));
+        btn.type = 'button';
+        btn.setAttribute('data-cat', name);
+        btn.appendChild(el('span', 'cat-badge', name.substring(0, 1)));
+        btn.appendChild(el('span', 'cat-name', name));
+        grid.appendChild(btn);
+      })(cats[i]);
+    }
+  }
+
+  function renderMonthGrid() {
+    var grid = $('monthGrid');
+    var yearEl = $('monthSheetYear');
+    if (!grid || !yearEl) { return; }
+    var ym = state.viewMonth || state.today.substring(0, 7);
+    if (!sheetMonthYear) { sheetMonthYear = ym.substring(0, 4); }
+    yearEl.textContent = sheetMonthYear + ' 年';
+    clearNode(grid);
+    for (var m = 1; m <= 12; m++) {
+      var key = sheetMonthYear + '-' + pad2(m);
+      var btn = el('button', 'month-cell' + (key === ym ? ' active' : ''), m + '月');
+      btn.type = 'button';
+      btn.setAttribute('data-month', key);
+      grid.appendChild(btn);
+    }
+  }
+
+  function openCategorySheet(type) {
+    $('catSheetType').textContent = type === 'in' ? 'in' : 'out';
+    $('catSheet').hidden = false;
+    renderCategoryGrid();
+  }
+
+  function closeSheet(id) {
+    var node = $(id);
+    if (node) { node.hidden = true; }
+  }
+
+  function setupCategories() {
+    var formBtn = $('formCategoryBtn');
+    if (formBtn) {
+      formBtn.addEventListener('click', function () { openCategorySheet(state.formType); });
+    }
+    var sheet = $('catSheet');
+    if (sheet) {
+      sheet.addEventListener('click', function (e) {
+        if (e.target === sheet) { closeSheet('catSheet'); return; }
+        var tab = e.target.closest ? e.target.closest('.sheet-tab[data-type]') : null;
+        if (tab && sheet.contains(tab)) {
+          $('catSheetType').textContent = tab.getAttribute('data-type') === 'in' ? 'in' : 'out';
+          renderCategoryGrid();
+          return;
+        }
+        var btn = e.target.closest ? e.target.closest('.cat-btn[data-cat]') : null;
+        if (btn && sheet.contains(btn)) {
+          var type = $('catSheetType').textContent === 'in' ? 'in' : 'out';
+          var cat = btn.getAttribute('data-cat');
+          state.formCategory[type] = cat;
+          writeCategoryPrefs(state.formCategory);
+          closeSheet('catSheet');
+          if (state.formType !== type) { setFormType(type); }
+          renderCategoryForm();
+          return;
+        }
+        if (e.target.closest && e.target.closest('#catSheetCancel')) { closeSheet('catSheet'); }
+      });
+    }
+    var tabs = document.querySelectorAll('[data-rank-type]');
+    for (var i = 0; i < tabs.length; i++) {
+      (function (btn) {
+        btn.addEventListener('click', function () {
+          rankType = btn.getAttribute('data-rank-type') === 'in' ? 'in' : 'out';
+          var all = document.querySelectorAll('[data-rank-type]');
+          for (var j = 0; j < all.length; j++) {
+            var on = all[j].getAttribute('data-rank-type') === rankType;
+            all[j].className = 'seg-btn' + (on ? ' active' : '');
+          }
+          renderRank();
+        });
+      })(tabs[i]);
+    }
+    var tTabs = document.querySelectorAll('[data-trend-type]');
+    for (i = 0; i < tTabs.length; i++) {
+      (function (btn) {
+        btn.addEventListener('click', function () {
+          trendType = btn.getAttribute('data-trend-type') === 'in' ? 'in' : 'out';
+          var all = document.querySelectorAll('[data-trend-type]');
+          for (var j = 0; j < all.length; j++) {
+            var on = all[j].getAttribute('data-trend-type') === trendType;
+            all[j].className = 'seg-btn' + (on ? ' active' : '');
+          }
+          renderTrend();
+        });
+      })(tTabs[i]);
+    }
+  }
+
+  function setupBudget() {
+    var nb = $('budgetNewBtn'); if (nb) { nb.addEventListener('click', openBudgetForm); }
+    var eb = $('budgetEditBtn'); if (eb) { eb.addEventListener('click', openBudgetForm); }
+    var cb = $('budgetCancelBtn'); if (cb) { cb.addEventListener('click', closeBudgetForm); }
+    var clr = $('budgetClearBtn'); if (clr) { clr.addEventListener('click', onBudgetClear); }
+    var form = $('budgetForm'); if (form) { form.addEventListener('submit', onBudgetSubmit); }
+  }
+
+  function setupMonth() {
+    var openers = [$('monthBtn'), $('statsMonthBtn')];
+    for (var i = 0; i < openers.length; i++) {
+      if (!openers[i]) { continue; }
+      (function (btn) {
+        btn.addEventListener('click', function () {
+          sheetMonthYear = (state.viewMonth || state.today.substring(0, 7)).substring(0, 4);
+          $('monthSheet').hidden = false;
+          renderMonthGrid();
+        });
+      })(openers[i]);
+    }
+    var sheet = $('monthSheet');
+    if (sheet) {
+      sheet.addEventListener('click', function (e) {
+        if (e.target === sheet) { closeSheet('monthSheet'); return; }
+        if (e.target.closest && e.target.closest('#monthSheetCancel')) { closeSheet('monthSheet'); return; }
+        if (e.target.closest && e.target.closest('#monthPrevYear')) {
+          sheetMonthYear = String(Number(sheetMonthYear) - 1); renderMonthGrid(); return;
+        }
+        if (e.target.closest && e.target.closest('#monthNextYear')) {
+          sheetMonthYear = String(Number(sheetMonthYear) + 1); renderMonthGrid(); return;
+        }
+        if (e.target.closest && e.target.closest('#monthThisBtn')) {
+          var todayMonth = state.today.substring(0, 7);
+          closeSheet('monthSheet');
+          setViewMonth(todayMonth);
+          toast('已回到 ' + monthLabel(todayMonth));
+          return;
+        }
+        var cell = e.target.closest ? e.target.closest('.month-cell[data-month]') : null;
+        if (cell && sheet.contains(cell)) {
+          var ym = cell.getAttribute('data-month');
+          closeSheet('monthSheet');
+          setViewMonth(ym);
+          toast('已切换到 ' + monthLabel(ym));
+        }
+      });
+    }
+  }
+
   // 复制到剪贴板：优先 Clipboard API，失败退回隐藏 textarea + execCommand（WebView 兼容）。
   function legacyCopy(text) {
     var ta = document.createElement('textarea');
@@ -740,7 +1233,8 @@
       localStorage.setItem(draftKey(), JSON.stringify({
         amount: String(amountInput.value || ''),
         note: String(noteInput.value || ''),
-        type: state.formType
+        type: state.formType,
+        category: (state.formCategory && state.formCategory[state.formType]) || '其它'
       }));
     } catch (err) {
       /* 存储不可用时静默降级 */
@@ -790,6 +1284,9 @@
     computeTotals(rows);
     reconcileTransfers(rows);
     state.plan = readPlan();
+    state.budgets = readBudgets();
+    state.formCategory = readCategoryPrefs();
+    if (!state.viewMonth) { state.viewMonth = state.today.substring(0, 7); sheetMonthYear = state.viewMonth.substring(0, 4); }
     renderAll();
   }
 
@@ -1067,6 +1564,7 @@
             tabs[j].setAttribute('aria-selected', on ? 'true' : 'false');
           }
           renderChart();
+          renderTrend();
         });
       })(tabs[i]);
     }
@@ -1146,6 +1644,16 @@
       chip.className = 'today-chip';
     }
     renderStrip(daySet, inMap, outMap);
+    var ym = state.viewMonth || state.today.substring(0, 7);
+    var mBtn = $('monthBtn');
+    if (mBtn) { mBtn.textContent = monthLabel(ym) + ' ▾'; }
+    var mFlow = $('monthFlow');
+    if (mFlow) {
+      var mt = monthTotals(ym);
+      mFlow.textContent = '存入 ¥' + money(mt.in) + ' · 取出 ¥' + money(mt.out);
+    }
+    var sBtn = $('statsMonthBtn');
+    if (sBtn) { sBtn.textContent = monthLabel(ym) + ' ▾'; }
   }
 
   function buildEntry(row) {
@@ -1163,6 +1671,7 @@
     amtRow.appendChild(el('span', 'entry-amt' + (isOut ? ' out' : ''), (isOut ? '−¥' : '+¥') + money(row.amount)));
     if (row.day === state.today) { amtRow.appendChild(el('span', 'entry-tag', '今天')); }
     if (isOut) { amtRow.appendChild(el('span', 'entry-tag out', '取出')); }
+    if (row.category) { amtRow.appendChild(el('span', 'entry-cat', row.category)); }
     main.appendChild(amtRow);
     if (row.note) { main.appendChild(el('div', 'entry-note', row.note)); }
     li.appendChild(main);
@@ -1269,6 +1778,7 @@
     if (amountInput) { amountInput.setAttribute('aria-label', isOut ? '取出金额' : '存入金额'); }
     if (noteInput) { noteInput.placeholder = isOut ? '这笔钱取出来做什么用？' : '这笔钱是从哪儿省下来的？'; }
     updateFormState();
+    renderCategoryForm();
   }
 
   function setupTypeTabs() {
@@ -1312,6 +1822,12 @@
       if (draft.type === 'out' || draft.type === 'in') { setFormType(draft.type); }
       amountInput.value = draft.amount || '';
       noteInput.value = draft.note || '';
+      var cats = state.formType === 'in' ? IN_CATEGORIES : OUT_CATEGORIES;
+      if (draft.category && cats.indexOf(draft.category) >= 0) {
+        state.formCategory[state.formType] = draft.category;
+        writeCategoryPrefs(state.formCategory);
+        renderCategoryForm();
+      }
     }
     syncChips();
   }
@@ -1416,10 +1932,14 @@
   function renderAll() {
     renderSummary();
     renderChart();
+    renderTrend();
+    renderRank();
+    renderBudget();
     renderHistory();
     renderRecent();
     renderTransferCard();
     renderPlan();
+    renderCategoryForm();
     updateFormState();
     prefillOnce();
   }
@@ -1461,7 +1981,8 @@
 
     var rows = readRecords();
     var now = Date.now();
-    var saved = { id: newId(), day: state.today, type: type, amount: val, note: note, updatedAt: now };
+    var cat = (state.formCategory && state.formCategory[type]) || '其它';
+    var saved = { id: newId(), day: state.today, type: type, amount: val, note: note, category: cat, updatedAt: now };
     rows.push(saved);
 
     state.submitting = true;
@@ -1521,6 +2042,7 @@
         type: state.rows[i].type,
         amount: state.rows[i].amount,
         note: state.rows[i].note,
+        category: state.rows[i].category,
         updatedAt: state.rows[i].updatedAt
       });
     }
@@ -1529,7 +2051,8 @@
       version: 1,
       exportedAt: new Date().toISOString(),
       records: records,
-      plan: state.plan ? { purpose: state.plan.purpose, target: state.plan.target, updatedAt: state.plan.updatedAt } : null
+      plan: state.plan ? { purpose: state.plan.purpose, target: state.plan.target, updatedAt: state.plan.updatedAt } : null,
+      budgets: state.budgets || {}
     };
     var text = JSON.stringify(payload, null, 2);
     var name = '存钱记录-' + state.today + '.json';
@@ -1641,6 +2164,15 @@
     if (incomingPlan) {
       // 备份里带了存钱计划就一并恢复；写失败不阻断记录导入
       if (writePlan(incomingPlan)) { state.plan = incomingPlan; }
+    }
+    if (data && !Object.prototype.toString.call(data).match(/Array/) && data.budgets && typeof data.budgets === 'object') {
+      var incomingBudgets = {};
+      for (var bk in data.budgets) {
+        if (!Object.prototype.hasOwnProperty.call(data.budgets, bk) || !MONTH_RE.test(bk)) { continue; }
+        var bv = Number(data.budgets[bk]);
+        if (isFinite(bv) && bv >= 0.01 && bv <= 99999999) { incomingBudgets[bk] = Math.round(bv * 100) / 100; }
+      }
+      if (writeBudgets(incomingBudgets)) { state.budgets = incomingBudgets; }
     }
     mergeImported(incoming);
   }
@@ -2252,6 +2784,9 @@
     setupUpdateEntry();
     setupReminder();
     setupPlan();
+    setupBudget();
+    setupCategories();
+    setupMonth();
 
     if (!storageAvailable()) {
       renderStrip({}, {}, {});
