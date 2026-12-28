@@ -70,9 +70,9 @@ public class MainActivity extends Activity {
     private static final String CRASH_LOG = "last_crash.txt";
 
     /* ------------------------------ 应用内更新 ------------------------------ */
-    private static final int APK_VERSION_CODE = 10;
-    private static final String APK_VERSION_NAME = "1.0.9";
-    private static final int BUILTIN_WWW_VERSION = 17;
+    private static final int APK_VERSION_CODE = 11;
+    private static final String APK_VERSION_NAME = "1.0.10";
+    private static final int BUILTIN_WWW_VERSION = 29;
     private static final String UPDATE_PREFS = "daily_savings_update";
     private static final String KEY_WWW_VERSION = "www_version";
     private static final String KEY_NOTIFIED_WWW = "notified_www_version";
@@ -825,6 +825,26 @@ public class MainActivity extends Activity {
             });
         }
 
+        /** 页面保存提醒（支持每日 / 每周 / 每月，跟随存钱模式）：写入偏好并重排闹钟，静默不弹原生提示。 */
+        @JavascriptInterface
+        public void setReminderEx(final boolean enabled, final int hour, final int minute,
+                                  final String mode, final int weekday, final int monthday) {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    NotificationHelper.saveReminder(MainActivity.this, enabled, hour, minute, mode, weekday, monthday);
+                    ReminderReceiver.schedule(MainActivity.this);
+                    Calendar now = Calendar.getInstance();
+                    int cur = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE);
+                    int target = NotificationHelper.getHour(MainActivity.this) * 60
+                            + NotificationHelper.getMinute(MainActivity.this);
+                    if (enabled && cur >= target) {
+                        NotificationHelper.markShown(MainActivity.this);
+                    }
+                }
+            });
+        }
+
         /** 读取当前提醒设置，供页面回填。 */
         @JavascriptInterface
         public String getReminder() {
@@ -1050,9 +1070,13 @@ public class MainActivity extends Activity {
             b = new android.app.Notification.Builder(ctx);
             b.setPriority(android.app.Notification.PRIORITY_DEFAULT);
         }
+        String mode = NotificationHelper.getMode(ctx);
+        String notifText = "week".equals(mode) ? ctx.getString(R.string.notif_text_week)
+                : ("month".equals(mode) ? ctx.getString(R.string.notif_text_month)
+                : ctx.getString(R.string.notif_text_day));
         b.setSmallIcon(android.R.drawable.ic_dialog_info)
                 .setContentTitle(ctx.getString(R.string.notif_title))
-                .setContentText(ctx.getString(R.string.notif_text))
+                .setContentText(notifText)
                 .setContentIntent(pi)
                 .setAutoCancel(true);
         android.app.NotificationManager nm = (android.app.NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
