@@ -72,11 +72,45 @@ public class ReminderReceiver extends BroadcastReceiver {
 
     private static long nextTriggerMillis(Context context) {
         Calendar c = Calendar.getInstance();
-        c.set(Calendar.HOUR_OF_DAY, NotificationHelper.getHour(context));
-        c.set(Calendar.MINUTE, NotificationHelper.getMinute(context));
+        int hour = NotificationHelper.getHour(context);
+        int minute = NotificationHelper.getMinute(context);
+        String mode = NotificationHelper.getMode(context);
+        long now = System.currentTimeMillis();
         c.set(Calendar.SECOND, 0);
         c.set(Calendar.MILLISECOND, 0);
-        if (c.getTimeInMillis() <= System.currentTimeMillis()) {
+        if ("week".equals(mode)) {
+            // 每周提醒：下一次的指定星期（0=周日 对应 Calendar 1）
+            int targetDow = NotificationHelper.getWeekday(context) + 1;
+            c.set(Calendar.HOUR_OF_DAY, hour);
+            c.set(Calendar.MINUTE, minute);
+            int diff = (targetDow - c.get(Calendar.DAY_OF_WEEK) + 7) % 7;
+            c.add(Calendar.DAY_OF_YEAR, diff);
+            if (c.getTimeInMillis() <= now) {
+                c.add(Calendar.DAY_OF_YEAR, 7);
+            }
+            return c.getTimeInMillis();
+        }
+        if ("month".equals(mode)) {
+            // 每月提醒：本月指定日（超过当月天数按月末），已过则排到下月
+            int day = NotificationHelper.getMonthday(context);
+            int max = c.getActualMaximum(Calendar.DAY_OF_MONTH);
+            if (day > max) { day = max; }
+            c.set(Calendar.DAY_OF_MONTH, day);
+            c.set(Calendar.HOUR_OF_DAY, hour);
+            c.set(Calendar.MINUTE, minute);
+            if (c.getTimeInMillis() <= now) {
+                c.add(Calendar.MONTH, 1);
+                int max2 = c.getActualMaximum(Calendar.DAY_OF_MONTH);
+                int day2 = NotificationHelper.getMonthday(context);
+                if (day2 > max2) { day2 = max2; }
+                c.set(Calendar.DAY_OF_MONTH, day2);
+            }
+            return c.getTimeInMillis();
+        }
+        // 每日提醒
+        c.set(Calendar.HOUR_OF_DAY, hour);
+        c.set(Calendar.MINUTE, minute);
+        if (c.getTimeInMillis() <= now) {
             c.add(Calendar.DAY_OF_YEAR, 1);
         }
         return c.getTimeInMillis();
