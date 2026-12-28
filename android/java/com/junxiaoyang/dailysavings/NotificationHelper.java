@@ -16,6 +16,9 @@ final class NotificationHelper {
     private static final String KEY_ENABLED = "remind_enabled";
     private static final String KEY_HOUR = "remind_hour";
     private static final String KEY_MINUTE = "remind_minute";
+    private static final String KEY_MODE = "remind_mode";
+    private static final String KEY_WEEKDAY = "remind_weekday";
+    private static final String KEY_MONTHDAY = "remind_monthday";
     static final int DEFAULT_HOUR = 21;
     static final int DEFAULT_MINUTE = 0;
 
@@ -47,18 +50,62 @@ final class NotificationHelper {
         return clamp(prefs(ctx).getInt(KEY_MINUTE, DEFAULT_MINUTE), 0, 59);
     }
 
+    /** 提醒周期：day 每日 / week 每周 / month 每月（跟随页面存钱模式）。 */
+    static String getMode(Context ctx) {
+        String m = prefs(ctx).getString(KEY_MODE, "day");
+        return ("week".equals(m) || "month".equals(m)) ? m : "day";
+    }
+
+    /** 每周提醒日：0=周日, 1=周一 ... 6=周六（与页面 Date.getDay 一致）。 */
+    static int getWeekday(Context ctx) {
+        return clamp(prefs(ctx).getInt(KEY_WEEKDAY, 1), 0, 6);
+    }
+
+    /** 每月提醒日：1-28。 */
+    static int getMonthday(Context ctx) {
+        return clamp(prefs(ctx).getInt(KEY_MONTHDAY, 1), 1, 28);
+    }
+
     static void saveReminder(Context ctx, boolean enabled, int hour, int minute) {
+        saveReminder(ctx, enabled, hour, minute, "day", 1, 1);
+    }
+
+    static void saveReminder(Context ctx, boolean enabled, int hour, int minute,
+                             String mode, int weekday, int monthday) {
+        String m = ("week".equals(mode) || "month".equals(mode)) ? mode : "day";
         prefs(ctx).edit()
                 .putBoolean(KEY_ENABLED, enabled)
                 .putInt(KEY_HOUR, clamp(hour, 0, 23))
                 .putInt(KEY_MINUTE, clamp(minute, 0, 59))
+                .putString(KEY_MODE, m)
+                .putInt(KEY_WEEKDAY, clamp(weekday, 0, 6))
+                .putInt(KEY_MONTHDAY, clamp(monthday, 1, 28))
                 .apply();
     }
 
     static String reminderJson(Context ctx) {
         return "{\"enabled\":" + isEnabled(ctx)
                 + ",\"hour\":" + getHour(ctx)
-                + ",\"minute\":" + getMinute(ctx) + "}";
+                + ",\"minute\":" + getMinute(ctx)
+                + ",\"mode\":\"" + getMode(ctx) + "\""
+                + ",\"weekday\":" + getWeekday(ctx)
+                + ",\"monthday\":" + getMonthday(ctx) + "}";
+    }
+
+    /** 今天是否落在提醒周期内：每日恒为真；每周比对星期；每月比对日期（超过当月天数按月末算）。 */
+    static boolean isReminderDay(Context ctx) {
+        String mode = getMode(ctx);
+        Calendar now = Calendar.getInstance();
+        if ("week".equals(mode)) {
+            return now.get(Calendar.DAY_OF_WEEK) == getWeekday(ctx) + 1;
+        }
+        if ("month".equals(mode)) {
+            int day = getMonthday(ctx);
+            int max = now.getActualMaximum(Calendar.DAY_OF_MONTH);
+            if (day > max) { day = max; }
+            return now.get(Calendar.DAY_OF_MONTH) == day;
+        }
+        return true;
     }
 
     private static int clamp(int v, int lo, int hi) {
@@ -75,6 +122,9 @@ final class NotificationHelper {
 
     static void showIfDueToday(Context ctx) {
         if (!isEnabled(ctx)) {
+            return;
+        }
+        if (!isReminderDay(ctx)) {
             return;
         }
         Calendar now = Calendar.getInstance();
