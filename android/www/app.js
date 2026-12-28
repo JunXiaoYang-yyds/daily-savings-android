@@ -11,7 +11,7 @@
   var WEEK = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
   var DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
   var STRIP_DAYS = 14;
-  var PAGE_VERSION = 24; // 与仓库 update.json 的 wwwVersion 保持一致
+  var PAGE_VERSION = 25; // 与仓库 update.json 的 wwwVersion 保持一致
   var chartView = 'day';
   var planEditing = false;
   var filterYear = '';
@@ -2645,6 +2645,24 @@
     }
   }
 
+  // 公共写入：记账页表单与随手快捷记账共用，保证落到同一份 daily-ledger-records-v1。
+  function ledgerAddRow(type, val, category, note, day) {
+    var rows = readLedgerRows();
+    rows.push({
+      id: ledgerNewId(),
+      day: day,
+      type: type,
+      amount: val,
+      category: category,
+      note: note,
+      updatedAt: Date.now()
+    });
+    if (!writeLedgerRows(rows)) { return false; }
+    ledger.month = day.substring(0, 7);
+    reloadLedger();
+    return true;
+  }
+
   function onLedgerSubmit(e) {
     if (e && e.preventDefault) { e.preventDefault(); }
     var raw = String($('ledgerAmountInput').value || '').trim();
@@ -2656,22 +2674,11 @@
     var day = String($('ledgerDateInput').value || '').trim();
     if (!DATE_RE.test(day)) { day = state.today; }
     var type = ledger.formType;
-    var row = {
-      id: ledgerNewId(),
-      day: day,
-      type: type,
-      amount: val,
-      category: ledger.cats[type] || '其它',
-      note: String($('ledgerNoteInput').value || '').trim().substring(0, 60),
-      updatedAt: Date.now()
-    };
-    var rows = readLedgerRows();
-    rows.push(row);
-    if (!writeLedgerRows(rows)) { toast('写入本机存储失败，请检查浏览器设置'); return; }
-    ledger.month = day.substring(0, 7);
+    var cat = ledger.cats[type] || '其它';
+    var note = String($('ledgerNoteInput').value || '').trim().substring(0, 60);
+    if (!ledgerAddRow(type, val, cat, note, day)) { toast('写入本机存储失败，请检查浏览器设置'); return; }
     $('ledgerAmountInput').value = '';
     $('ledgerNoteInput').value = '';
-    reloadLedger();
     toast('已记一笔' + (type === 'out' ? '支出' : '收入') + ' ¥' + money(val));
   }
 
@@ -2724,6 +2731,12 @@
           if (ledger.formType !== type) { ledger.formType = type; }
           catSheet.hidden = true;
           renderLedgerForm();
+          var quickSheet = $('quickSheet');
+          if (quickSheet && !quickSheet.hidden) {
+            quick.type = type;
+            quick.cat = ledger.cats[type];
+            renderQuickSheet();
+          }
         }
       });
     }
@@ -2837,6 +2850,124 @@
     }
   }
 
+  /* ============================== 随手快捷记账（任意页签一键记一笔） ============================== */
+  var QUICK_OUT_CATS = ['餐饮', '交通', '购物', '日用', '零食', '娱乐', '医疗', '其它'];
+  var QUICK_IN_CATS = ['工资', '兼职', '理财', '礼金', '其它'];
+  var QUICK_AMOUNTS = [5, 10, 15, 20, 30, 50];
+  var quick = { type: 'out', cat: '餐饮' };
+
+  function openQuickSheet() {
+    quick.type = ledger.formType === 'in' ? 'in' : 'out';
+    quick.cat = ledger.cats[quick.type] || (quick.type === 'in' ? '工资' : '餐饮');
+    $('quickAmount').value = '';
+    $('quickNote').value = '';
+    renderQuickSheet();
+    $('quickSheet').hidden = false;
+    try { setTimeout(function () { $('quickAmount').focus(); }, 120); } catch (e) { /* 忽略 */ }
+  }
+
+  function renderQuickSheet() {
+    var tabs = document.querySelectorAll('#quickSheet .sheet-tab[data-ltype]');
+    for (var i = 0; i < tabs.length; i++) {
+      var on = tabs[i].getAttribute('data-ltype') === quick.type;
+      tabs[i].className = 'sheet-tab' + (on ? ' active' : '');
+    }
+    var amtBox = $('quickAmounts');
+    clearNode(amtBox);
+    for (var j = 0; j < QUICK_AMOUNTS.length; j++) {
+      (function (v) {
+        var chip = el('button', 'chip quick-amt-chip' + (Number($('quickAmount').value) === v ? ' active' : ''), String(v));
+        chip.type = 'button';
+        chip.setAttribute('data-amt', String(v));
+        amtBox.appendChild(chip);
+      })(QUICK_AMOUNTS[j]);
+    }
+    var catBox = $('quickCats');
+    clearNode(catBox);
+    var cats = (quick.type === 'in' ? QUICK_IN_CATS : QUICK_OUT_CATS).slice();
+    if (cats.indexOf(quick.cat) < 0) { cats.push(quick.cat); }
+    for (var k = 0; k < cats.length; k++) {
+      (function (c) {
+        var b = el('button', 'cat-btn quick-cat-btn' + (c === quick.cat ? ' active' : ''));
+        b.type = 'button';
+        b.setAttribute('data-cat', c);
+        b.appendChild(el('span', 'cat-badge', c.substring(0, 1)));
+        b.appendChild(el('span', 'cat-name', c));
+        catBox.appendChild(b);
+      })(cats[k]);
+    }
+    $('quickSaveBtn').textContent = quick.type === 'in' ? '记一笔收入' : '记一笔支出';
+    $('quickMoreCatBtn').textContent = '更多分类（当前：' + quick.cat + '）';
+  }
+
+  function onQuickSubmit(e) {
+    if (e && e.preventDefault) { e.preventDefault(); }
+    var raw = String($('quickAmount').value || '').trim();
+    var val = Number(raw);
+    if (!raw || !isFinite(val) || val <= 0) { toast('请输入大于 0 的金额'); $('quickAmount').focus(); return; }
+    if (val > 9999999) { toast('单笔金额太大了'); return; }
+    val = Math.round(val * 100) / 100;
+    if (val < 0.01) { toast('金额至少 0.01 元'); return; }
+    var type = quick.type;
+    var cat = quick.cat;
+    var note = String($('quickNote').value || '').trim().substring(0, 60);
+    ledger.cats[type] = cat;
+    writeLedgerCats(ledger.cats);
+    if (!ledgerAddRow(type, val, cat, note, state.today)) { toast('写入本机存储失败，请检查浏览器设置'); return; }
+    $('quickSheet').hidden = true;
+    $('quickAmount').value = '';
+    $('quickNote').value = '';
+    renderQuickSheet();
+    toast('已随手记' + (type === 'in' ? '收入' : '支出') + ' ' + cat + ' ¥' + money(val));
+  }
+
+  function setupQuickLedger() {
+    var fab = $('quickFab');
+    if (fab) { fab.addEventListener('click', openQuickSheet); }
+    var sheet = $('quickSheet');
+    if (!sheet) { return; }
+    sheet.addEventListener('click', function (e) {
+      if (e.target === sheet || (e.target.closest && e.target.closest('#quickCancel'))) {
+        sheet.hidden = true; return;
+      }
+      var tab = e.target.closest ? e.target.closest('.sheet-tab[data-ltype]') : null;
+      if (tab && sheet.contains(tab)) {
+        quick.type = tab.getAttribute('data-ltype') === 'in' ? 'in' : 'out';
+        quick.cat = ledger.cats[quick.type] || '其它';
+        renderQuickSheet();
+        return;
+      }
+      var amt = e.target.closest ? e.target.closest('.quick-amt-chip[data-amt]') : null;
+      if (amt && sheet.contains(amt)) {
+        $('quickAmount').value = amt.getAttribute('data-amt');
+        renderQuickSheet();
+        return;
+      }
+      var cat = e.target.closest ? e.target.closest('.quick-cat-btn[data-cat]') : null;
+      if (cat && sheet.contains(cat)) {
+        quick.cat = cat.getAttribute('data-cat');
+        ledger.cats[quick.type] = quick.cat;
+        writeLedgerCats(ledger.cats);
+        renderQuickSheet();
+        return;
+      }
+      if (e.target.closest && e.target.closest('#quickMoreCatBtn')) {
+        ledger.catSheetType = quick.type;
+        $('ledgerCatSheet').hidden = false;
+        renderLedgerCatSheet();
+      }
+    });
+    $('quickAmount').addEventListener('input', function () {
+      var chips = sheet.querySelectorAll('.quick-amt-chip');
+      for (var k = 0; k < chips.length; k++) {
+        var on = Number($('quickAmount').value) === Number(chips[k].getAttribute('data-amt'));
+        chips[k].className = 'chip quick-amt-chip' + (on ? ' active' : '');
+      }
+    });
+    var form = $('quickForm');
+    if (form) { form.addEventListener('submit', onQuickSubmit); }
+  }
+
   function init() {
     amountInput = $('amountInput');
     noteInput = $('noteInput');
@@ -2904,6 +3035,7 @@
     setupReminder();
     setupPlan();
     setupLedger();
+    setupQuickLedger();
     reloadLedger();
 
     if (!storageAvailable()) {
